@@ -30,6 +30,15 @@ public abstract class CameraMixin {
 
     @Inject(method = "setup", at = @At("TAIL"))
     private void requiem$marbasFallingCamera(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
+        if (ladysnake.requiem.client.god.GodCutsceneClientState.isCutsceneActive()
+                && ladysnake.requiem.client.god.GodCutsceneClientState.isLocalPlayerParticipant()) {
+            ladysnake.requiem.client.god.GodCutsceneClientState.updateCameraChoreography(partialTick);
+            Vec3 cutscenePos = ladysnake.requiem.client.god.GodCutsceneClientState.desiredCameraPos();
+            if (cutscenePos != null) {
+                this.setPosition(cutscenePos.x, cutscenePos.y, cutscenePos.z);
+                return;
+            }
+        }
         if (entity instanceof Player player && player == Minecraft.getInstance().player) {
             float drop = MarbasRealityDegradationState.getCameraFallOffset(partialTick);
             if (drop > 0.0F) {

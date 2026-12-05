@@ -1,0 +1,30 @@
+{
+  "targets": [
+    "swap",
+    "history"
+  ],
+  "passes": [
+    {
+      "name": "requiem:cannabis_vision",
+      "intarget": "minecraft:main",
+      "outtarget": "swap",
+      "auxtargets": [
+        {
+          "name": "HistorySampler",
+          "id": "history"
+        }
+      ],
+      "use_linear_filter": true
+    },
+    {
+      "name": "blit",
+      "intarget": "swap",
+      "outtarget": "history"
+    },
+    {
+      "name": "blit",
+      "intarget": "swap",
+      "outtarget": "minecraft:main"
+    }
+  ]
+}

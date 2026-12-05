@@ -44,6 +44,21 @@ public final class ClientMessageHandling {
         registrar.playToClient(RequiemNetworking.ParmenidesPreviewDataPayload.TYPE, RequiemNetworking.ParmenidesPreviewDataPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.ParmenidesClientState.acceptPreview(
                 payload.chunkX(), payload.chunkZ(), payload.playerInNether(), payload.minY(), payload.height(), payload.states())));
+        registrar.playToClient(RequiemNetworking.GodStatePayload.TYPE, RequiemNetworking.GodStatePayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.GodClientState.acceptState(payload)));
+        registrar.playToClient(RequiemNetworking.GodChatMessagePayload.TYPE, RequiemNetworking.GodChatMessagePayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.GodClientState.acceptChatMessage(payload)));
+        registrar.playToClient(RequiemNetworking.GodCutsceneStatePayload.TYPE, RequiemNetworking.GodCutsceneStatePayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.GodCutsceneClientState.acceptState(payload)));
+        registrar.playToClient(RequiemNetworking.AmonProjectionPayload.TYPE, RequiemNetworking.AmonProjectionPayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonProjectionRenderer.accept(payload)));
+        registrar.playToClient(RequiemNetworking.AmonSimulationStatePayload.TYPE, RequiemNetworking.AmonSimulationStatePayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonFutureSimulationClient.accept(payload)));
+        registrar.playToClient(RequiemNetworking.GodDustTransitionPayload.TYPE, RequiemNetworking.GodDustTransitionPayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.GodDustTransitionRenderer.startTransition(
+                payload.entityId(), payload.materializing(), payload.x(), payload.y(), payload.z(),
+                payload.yaw(), payload.primaryColor(), payload.secondaryColor())));
+        registrar.playToClient(RequiemNetworking.HauresDimensionGuiOpenPayload.TYPE, RequiemNetworking.HauresDimensionGuiOpenPayload.STREAM_CODEC, ClientMessageHandling::handleHauresDimensionGuiOpen);
     }
 
     private static void handleOpenDialogue(RequiemNetworking.OpenDialoguePayload payload, net.neoforged.neoforge.network.handling.IPayloadContext context) {
@@ -57,5 +72,15 @@ public final class ClientMessageHandling {
     private static void handleHomunculusBrainOpen(RequiemNetworking.HomunculusBrainOpenPayload payload, net.neoforged.neoforge.network.handling.IPayloadContext context) {
         context.enqueueWork(() -> Minecraft.getInstance().setScreen(
             new ladysnake.requiem.client.gui.HomunculusBrainScreen(payload.entityId(), payload.program())));
+    }
+
+    private static void handleHauresDimensionGuiOpen(RequiemNetworking.HauresDimensionGuiOpenPayload payload, net.neoforged.neoforge.network.handling.IPayloadContext context) {
+        context.enqueueWork(() -> Minecraft.getInstance().setScreen(
+            new ladysnake.requiem.client.gui.HauresDimensionScreen(
+                payload.currentDimension(),
+                payload.availableDimensions(),
+                ladysnake.requiem.common.locki.HauresDimensionConfig.fromNbt(payload.configTag())
+            )
+        ));
     }
 }

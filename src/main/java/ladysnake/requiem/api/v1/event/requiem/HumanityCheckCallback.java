@@ -17,8 +17,8 @@
  */
 package ladysnake.requiem.api.v1.event.requiem;
 
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
+import ladysnake.requiem.compat.fabric.api.event.Event;
+import ladysnake.requiem.compat.fabric.api.event.EventFactory;
 import net.minecraft.world.entity.LivingEntity;
 
 public interface HumanityCheckCallback {

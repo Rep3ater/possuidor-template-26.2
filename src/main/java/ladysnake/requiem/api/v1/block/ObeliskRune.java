@@ -17,7 +17,7 @@
  */
 package ladysnake.requiem.api.v1.block;
 
-import net.fabricmc.fabric.api.lookup.v1.block.BlockApiLookup;
+import ladysnake.requiem.compat.fabric.api.lookup.v1.block.BlockApiLookup;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceLocation;
 import org.apiguardian.api.API;

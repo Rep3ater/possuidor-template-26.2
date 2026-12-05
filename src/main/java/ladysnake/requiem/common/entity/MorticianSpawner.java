@@ -38,7 +38,7 @@ import ladysnake.requiem.api.v1.record.GlobalRecord;
 import ladysnake.requiem.api.v1.record.GlobalRecordKeeper;
 import ladysnake.requiem.common.RequiemRecordTypes;
 import ladysnake.requiem.common.block.obelisk.RiftRunestoneBlock;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import ladysnake.requiem.compat.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "requiem:cannabis_clay_jar"
+    }
+  ],
+  "result": {
+    "id": "requiem:dried_cannabis_flower",
+    "count": 8
+  }
+}

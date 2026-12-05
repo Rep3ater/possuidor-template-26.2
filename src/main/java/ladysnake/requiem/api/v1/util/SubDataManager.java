@@ -17,7 +17,7 @@
  */
 package ladysnake.requiem.api.v1.util;
 
-import net.fabricmc.fabric.api.resource.SimpleResourceReloadListener;
+import ladysnake.requiem.compat.fabric.api.resource.SimpleResourceReloadListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.packs.resources.ResourceManager;
 

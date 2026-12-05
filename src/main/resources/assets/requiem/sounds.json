@@ -595,5 +595,50 @@
     "sounds": [
       "requiem:animalese/general"
     ]
+  },
+  "god.domain_braam": {
+    "sounds": [
+      "requiem:god/domain_braam"
+    ]
+  },
+  "god.desert_wind": {
+    "sounds": [
+      "requiem:god/desert_wind"
+    ]
+  },
+  "god.blade_decapitate": {
+    "sounds": [
+      "requiem:god/blade_decapitate"
+    ]
+  },
+  "god.skull_crush": {
+    "sounds": [
+      "requiem:god/skull_crush"
+    ]
+  },
+  "god.arterial_spray": {
+    "sounds": [
+      "requiem:god/arterial_spray"
+    ]
+  },
+  "god.body_detonate": {
+    "sounds": [
+      "requiem:god/body_detonate"
+    ]
+  },
+  "god.slowmo_heartbeat": {
+    "sounds": [
+      "requiem:god/slowmo_heartbeat"
+    ]
+  },
+  "music.buzz_reggae": {
+    "sounds": [
+      { "name": "requiem:music/buzz_reggae", "stream": true }
+    ]
+  },
+  "god.climax_tinnitus": {
+    "sounds": [
+      "requiem:god/climax_tinnitus"
+    ]
   }
 }

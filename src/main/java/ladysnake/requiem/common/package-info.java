@@ -1,5 +1,5 @@
 /**
- * Classes common to both {@link net.fabricmc.api.EnvType environments}
+ * Classes common to both {@link ladysnake.requiem.compat.fabric.loader.api.EnvType environments}
  */
 @MethodsReturnNonnullByDefault
 @ParametersAreNonnullByDefault

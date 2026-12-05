@@ -1,0 +1,28 @@
+{
+  "parent": "requiem:requiem/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_axe"
+    },
+    "title": {
+      "text": "God Killer"
+    },
+    "description": {
+      "text": "Overcame a deity in their own domain and claimed their divine power"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "slain_god": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "slain_god"
+    ]
+  ]
+}

@@ -1,43 +1,15 @@
 {
-  "targets": {
-    "swap": {}
-  },
+  "targets": ["swap"],
   "passes": [
     {
-      "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "requiem:post/dichromatic",
-      "inputs": [
-        {
-          "sampler_name": "In",
-          "target": "minecraft:main"
-        }
-      ],
-      "output": "swap"
+      "name": "requiem:dichromatic",
+      "intarget": "minecraft:main",
+      "outtarget": "swap"
     },
     {
-      "vertex_shader": "minecraft:core/screenquad",
-      "fragment_shader": "minecraft:post/blit",
-      "inputs": [
-        {
-          "sampler_name": "In",
-          "target": "swap"
-        }
-      ],
-      "output": "minecraft:main",
-      "uniforms": {
-        "BlitConfig": [
-          {
-            "name": "ColorModulate",
-            "type": "vec4",
-            "value": [
-              1,
-              1,
-              1,
-              1
-            ]
-          }
-        ]
-      }
+      "name": "blit",
+      "intarget": "swap",
+      "outtarget": "minecraft:main"
     }
   ]
 }

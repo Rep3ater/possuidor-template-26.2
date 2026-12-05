@@ -1,7 +1,7 @@
 package dev.onyxstudios.cca.api.v3.entity;
 
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
+import ladysnake.requiem.compat.fabric.api.event.Event;
+import ladysnake.requiem.compat.fabric.api.event.EventFactory;
 import net.minecraft.server.level.ServerPlayer;
 
 @FunctionalInterface

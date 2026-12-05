@@ -18,8 +18,8 @@
 package ladysnake.requiem.api.v1.event.minecraft.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
+import ladysnake.requiem.compat.fabric.api.event.Event;
+import ladysnake.requiem.compat.fabric.api.event.EventFactory;
 import net.minecraft.client.Camera;
 
 public interface ApplyCameraTransformsCallback {

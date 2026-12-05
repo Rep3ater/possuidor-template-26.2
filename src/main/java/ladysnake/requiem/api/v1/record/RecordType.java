@@ -18,7 +18,7 @@
 package ladysnake.requiem.api.v1.record;
 
 import com.mojang.serialization.Codec;
-import net.fabricmc.fabric.api.event.registry.FabricRegistryBuilder;
+import ladysnake.requiem.compat.fabric.api.event.registry.FabricRegistryBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.resources.ResourceKey;

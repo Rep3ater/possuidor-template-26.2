@@ -22,7 +22,10 @@ public final class FakePlayers {
             if (level instanceof ServerLevel sl) {
                 return factory.create(type, sl);
             }
-            return (P) ClientPlayerShellHelper.createClientShell(level);
+            if (level instanceof net.minecraft.client.multiplayer.ClientLevel) {
+                return (P) ClientPlayerShellHelper.createClientShell(level);
+            }
+            return null;
         };
     }
 

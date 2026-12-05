@@ -1,6 +1,6 @@
 package io.github.ladysnake.pal;
 
-import net.fabricmc.fabric.api.event.Event;
+import ladysnake.requiem.compat.fabric.api.event.Event;
 import net.minecraft.world.entity.player.Player;
 
 @FunctionalInterface

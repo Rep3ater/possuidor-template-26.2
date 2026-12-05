@@ -83,9 +83,22 @@ public final class RequiemNetworking {
     public static final ResourceLocation PARMENIDES_PREVIEW_DATA = Requiem.id("parmenides_preview_data");
     public static final ResourceLocation SPEECH_BUBBLE = Requiem.id("speech_bubble");
     public static final ResourceLocation SPEECH_LANGUAGE = Requiem.id("speech_language");
+    public static final ResourceLocation GOD_STATE = Requiem.id("god_state");
+    public static final ResourceLocation GOD_CHAT_MESSAGE = Requiem.id("god_chat_message");
+    public static final ResourceLocation GOD_CUTSCENE_STATE = Requiem.id("god_cutscene_state");
+    public static final ResourceLocation AMON_PROJECTION = Requiem.id("amon_projection");
+    public static final ResourceLocation AMON_SIMULATION_STATE = Requiem.id("amon_simulation_state");
+    public static final ResourceLocation GOD_DUST_TRANSITION = Requiem.id("god_dust_transition");
+    public static final ResourceLocation HAURES_DIMENSION_GUI_OPEN = Requiem.id("haures_dimension_gui_open");
 
     // Client -> Server
+    public static final ResourceLocation HAURES_DIMENSION_COMPORT_SAVE = Requiem.id("haures_dimension_comport_save");
     public static final ResourceLocation HOMUNCULUS_BRAIN_SAVE = Requiem.id("homunculus_brain_save");
+    public static final ResourceLocation GOD_FOV_TARGETS = Requiem.id("god_fov_targets");
+    public static final ResourceLocation GOD_LUNGE_REQUEST = Requiem.id("god_lunge_request");
+    public static final ResourceLocation GOD_CUTSCENE_INPUT = Requiem.id("god_cutscene_input");
+    public static final ResourceLocation GOD_PICKUP_SEVERED_HEAD = Requiem.id("god_pickup_severed_head");
+    public static final ResourceLocation AMON_SIMULATION_INPUT = Requiem.id("amon_simulation_input");
 
     // Client -> Server
     public static final ResourceLocation DIALOGUE_ACTION = Requiem.id("dialogue_action");
@@ -122,6 +135,207 @@ public final class RequiemNetworking {
         public static final StreamCodec<RegistryFriendlyByteBuf, SpeechLanguagePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, SpeechLanguagePayload::language,
             SpeechLanguagePayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record GodStatePayload(int entityId, boolean active, int primaryColor, int secondaryColor, float reach) implements CustomPacketPayload {
+        public static final Type<GodStatePayload> TYPE = new Type<>(GOD_STATE);
+        public static final StreamCodec<RegistryFriendlyByteBuf, GodStatePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, GodStatePayload::entityId,
+            ByteBufCodecs.BOOL, GodStatePayload::active,
+            ByteBufCodecs.INT, GodStatePayload::primaryColor,
+            ByteBufCodecs.INT, GodStatePayload::secondaryColor,
+            ByteBufCodecs.FLOAT, GodStatePayload::reach,
+            GodStatePayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record GodChatMessagePayload(String text, int primaryColor, int secondaryColor) implements CustomPacketPayload {
+        public static final Type<GodChatMessagePayload> TYPE = new Type<>(GOD_CHAT_MESSAGE);
+        public static final StreamCodec<RegistryFriendlyByteBuf, GodChatMessagePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, GodChatMessagePayload::text,
+            ByteBufCodecs.INT, GodChatMessagePayload::primaryColor,
+            ByteBufCodecs.INT, GodChatMessagePayload::secondaryColor,
+            GodChatMessagePayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record GodFovTargetsPayload(List<Integer> targetEntityIds) implements CustomPacketPayload {
+        public static final Type<GodFovTargetsPayload> TYPE = new Type<>(GOD_FOV_TARGETS);
+        public static final StreamCodec<RegistryFriendlyByteBuf, GodFovTargetsPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list()), GodFovTargetsPayload::targetEntityIds,
+            GodFovTargetsPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record AmonProjectionPayload(boolean active, List<List<BlockPos>> paths) implements CustomPacketPayload {
+        private static final StreamCodec<RegistryFriendlyByteBuf, List<BlockPos>> PATH_CODEC = StreamCodec.of(
+            (buf, path) -> {
+                buf.writeVarInt(path.size());
+                for (BlockPos pos : path) BlockPos.STREAM_CODEC.encode(buf, pos);
+            },
+            buf -> {
+                int size = Math.min(buf.readVarInt(), 19);
+                java.util.ArrayList<BlockPos> path = new java.util.ArrayList<>(size);
+                for (int i = 0; i < size; i++) path.add(BlockPos.STREAM_CODEC.decode(buf));
+                return path;
+            }
+        );
+        private static final StreamCodec<RegistryFriendlyByteBuf, List<List<BlockPos>>> PATHS_CODEC = StreamCodec.of(
+            (buf, paths) -> {
+                buf.writeVarInt(paths.size());
+                for (List<BlockPos> path : paths) PATH_CODEC.encode(buf, path);
+            },
+            buf -> {
+                int size = Math.min(buf.readVarInt(), 24);
+                java.util.ArrayList<List<BlockPos>> paths = new java.util.ArrayList<>(size);
+                for (int i = 0; i < size; i++) paths.add(PATH_CODEC.decode(buf));
+                return paths;
+            }
+        );
+        public static final Type<AmonProjectionPayload> TYPE = new Type<>(AMON_PROJECTION);
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonProjectionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, AmonProjectionPayload::active,
+            PATHS_CODEC, AmonProjectionPayload::paths,
+            AmonProjectionPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record AmonSimulationInputPayload(boolean pressed) implements CustomPacketPayload {
+        public static final Type<AmonSimulationInputPayload> TYPE = new Type<>(AMON_SIMULATION_INPUT);
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonSimulationInputPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, AmonSimulationInputPayload::pressed,
+            AmonSimulationInputPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public enum AmonVisualMode { NONE, FUTURE, PRESENT }
+
+    public record AmonSimulationStatePayload(AmonVisualMode mode) implements CustomPacketPayload {
+        public static final Type<AmonSimulationStatePayload> TYPE = new Type<>(AMON_SIMULATION_STATE);
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonSimulationStatePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT.map(
+                id -> id == 1 ? AmonVisualMode.FUTURE : id == 2 ? AmonVisualMode.PRESENT : AmonVisualMode.NONE,
+                AmonVisualMode::ordinal), AmonSimulationStatePayload::mode,
+            AmonSimulationStatePayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record GodLungeRequestPayload(int targetEntityId) implements CustomPacketPayload {
+        public static final Type<GodLungeRequestPayload> TYPE = new Type<>(GOD_LUNGE_REQUEST);
+        public static final StreamCodec<RegistryFriendlyByteBuf, GodLungeRequestPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, GodLungeRequestPayload::targetEntityId,
+            GodLungeRequestPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record GodCutsceneInputPayload(int actionType) implements CustomPacketPayload {
+        public static final int ACTION_TAP_DEFENSE = 0;
+        public static final int ACTION_HOLD_FLEE_S = 1;
+        public static final int ACTION_HOLD_FINISH_SHIFT = 2;
+        public static final int ACTION_DEBUG_PASS_1 = 10;
+        public static final int ACTION_DEBUG_FAIL_2 = 11;
+
+        public static final Type<GodCutsceneInputPayload> TYPE = new Type<>(GOD_CUTSCENE_INPUT);
+        public static final StreamCodec<RegistryFriendlyByteBuf, GodCutsceneInputPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, GodCutsceneInputPayload::actionType,
+            GodCutsceneInputPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record GodCutsceneStatePayload(
+        int godEntityId,
+        int targetEntityId,
+        int stageId,
+        int stageTicks,
+        int stageDuration,
+        int qteProgress,
+        int qteGoal,
+        int primaryColor,
+        int secondaryColor,
+        boolean targetIsMobDebug
+    ) implements CustomPacketPayload {
+        public static final Type<GodCutsceneStatePayload> TYPE = new Type<>(GOD_CUTSCENE_STATE);
+        public static final StreamCodec<RegistryFriendlyByteBuf, GodCutsceneStatePayload> STREAM_CODEC = StreamCodec.of(
+            (buf, p) -> {
+                buf.writeVarInt(p.godEntityId());
+                buf.writeVarInt(p.targetEntityId());
+                buf.writeVarInt(p.stageId());
+                buf.writeVarInt(p.stageTicks());
+                buf.writeVarInt(p.stageDuration());
+                buf.writeVarInt(p.qteProgress());
+                buf.writeVarInt(p.qteGoal());
+                buf.writeInt(p.primaryColor());
+                buf.writeInt(p.secondaryColor());
+                buf.writeBoolean(p.targetIsMobDebug());
+            },
+            buf -> new GodCutsceneStatePayload(
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readInt(),
+                buf.readInt(),
+                buf.readBoolean()
+            )
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record GodDustTransitionPayload(
+        int entityId,
+        boolean materializing,
+        double x,
+        double y,
+        double z,
+        float yaw,
+        int primaryColor,
+        int secondaryColor
+    ) implements CustomPacketPayload {
+        public static final Type<GodDustTransitionPayload> TYPE = new Type<>(GOD_DUST_TRANSITION);
+        public static final StreamCodec<RegistryFriendlyByteBuf, GodDustTransitionPayload> STREAM_CODEC = StreamCodec.of(
+            (buf, p) -> {
+                buf.writeVarInt(p.entityId());
+                buf.writeBoolean(p.materializing());
+                buf.writeDouble(p.x());
+                buf.writeDouble(p.y());
+                buf.writeDouble(p.z());
+                buf.writeFloat(p.yaw());
+                buf.writeInt(p.primaryColor());
+                buf.writeInt(p.secondaryColor());
+            },
+            buf -> new GodDustTransitionPayload(
+                buf.readVarInt(),
+                buf.readBoolean(),
+                buf.readDouble(),
+                buf.readDouble(),
+                buf.readDouble(),
+                buf.readFloat(),
+                buf.readInt(),
+                buf.readInt()
+            )
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record GodPickupSeveredHeadPayload(String victimName, boolean isMobHead) implements CustomPacketPayload {
+        public static final Type<GodPickupSeveredHeadPayload> TYPE = new Type<>(GOD_PICKUP_SEVERED_HEAD);
+        public static final StreamCodec<RegistryFriendlyByteBuf, GodPickupSeveredHeadPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, GodPickupSeveredHeadPayload::victimName,
+            ByteBufCodecs.BOOL, GodPickupSeveredHeadPayload::isMobHead,
+            GodPickupSeveredHeadPayload::new
         );
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
@@ -439,5 +653,41 @@ public final class RequiemNetworking {
 
     public static void sendShellProfileSyncMessage(ServerPlayer player, int entityId, com.mojang.authlib.GameProfile profile) {
         PacketDistributor.sendToPlayer(player, new ShellProfileSyncPayload(entityId, profile));
+    }
+
+    public record HauresDimensionGuiOpenPayload(
+        String currentDimension,
+        List<String> availableDimensions,
+        net.minecraft.nbt.CompoundTag configTag
+    ) implements CustomPacketPayload {
+        public static final Type<HauresDimensionGuiOpenPayload> TYPE = new Type<>(HAURES_DIMENSION_GUI_OPEN);
+        public static final StreamCodec<RegistryFriendlyByteBuf, HauresDimensionGuiOpenPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, HauresDimensionGuiOpenPayload::currentDimension,
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), HauresDimensionGuiOpenPayload::availableDimensions,
+            ByteBufCodecs.COMPOUND_TAG, HauresDimensionGuiOpenPayload::configTag,
+            HauresDimensionGuiOpenPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record HauresDimensionComportSavePayload(
+        net.minecraft.nbt.CompoundTag configTag,
+        boolean teleportToDimension
+    ) implements CustomPacketPayload {
+        public static final Type<HauresDimensionComportSavePayload> TYPE = new Type<>(HAURES_DIMENSION_COMPORT_SAVE);
+        public static final StreamCodec<RegistryFriendlyByteBuf, HauresDimensionComportSavePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.COMPOUND_TAG, HauresDimensionComportSavePayload::configTag,
+            ByteBufCodecs.BOOL, HauresDimensionComportSavePayload::teleportToDimension,
+            HauresDimensionComportSavePayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public static void openHauresDimensionGui(ServerPlayer player, String currentDim, List<String> availableDims, net.minecraft.nbt.CompoundTag configTag) {
+        PacketDistributor.sendToPlayer(player, new HauresDimensionGuiOpenPayload(currentDim, availableDims, configTag));
+    }
+
+    public static void sendHauresDimensionComportSave(net.minecraft.nbt.CompoundTag configTag, boolean teleportToDimension) {
+        PacketDistributor.sendToServer(new HauresDimensionComportSavePayload(configTag, teleportToDimension));
     }
 }

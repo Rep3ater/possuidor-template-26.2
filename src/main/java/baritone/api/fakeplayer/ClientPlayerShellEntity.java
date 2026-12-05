@@ -7,11 +7,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.client.resources.PlayerSkin;
 
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -46,6 +47,18 @@ public class ClientPlayerShellEntity extends RemotePlayer implements AutomatoneF
         GameProfile pending = PENDING_PROFILES.remove(id);
         if (pending != null) {
             this.setDisplayProfile(pending);
+        }
+    }
+
+    @Override
+    public void setUUID(UUID uuid) {
+        super.setUUID(uuid);
+        if (uuid != null) {
+            GameProfile current = this.displayProfile;
+            if (current == null || "Mortal Shell".equals(current.getName()) || !uuid.equals(current.getId())) {
+                String name = current != null && current.getName() != null && !current.getName().isEmpty() ? current.getName() : "Mortal Shell";
+                this.setDisplayProfile(new GameProfile(uuid, name));
+            }
         }
     }
 
@@ -88,17 +101,26 @@ public class ClientPlayerShellEntity extends RemotePlayer implements AutomatoneF
 
     @Override
     public PlayerSkin getSkin() {
-        GameProfile profile = this.getDisplayProfile();
-        if (profile != null) {
-            if (this.skinLookup == null || this.lastProfile != profile) {
-                this.lastProfile = profile;
-                // Shells can use a profile copied from a body/impersonation that has the texture
-                // property but not a fresh session signature (offline servers and imported bodies
-                // are common examples). Requiring a secure signature silently fell back to Steve/Alex.
-                this.skinLookup = Minecraft.getInstance().getSkinManager().lookupInsecure(profile);
+        try {
+            GameProfile profile = this.getDisplayProfile();
+            if (profile != null && Minecraft.getInstance() != null && Minecraft.getInstance().getSkinManager() != null) {
+                if (this.skinLookup == null || this.lastProfile != profile) {
+                    this.lastProfile = profile;
+                    // Shells can use a profile copied from a body/impersonation that has the texture
+                    // property but not a fresh session signature (offline servers and imported bodies
+                    // are common examples). Requiring a secure signature silently fell back to Steve/Alex.
+                    this.skinLookup = Minecraft.getInstance().getSkinManager().lookupInsecure(profile);
+                }
+                if (this.skinLookup != null) {
+                    PlayerSkin skin = this.skinLookup.get();
+                    if (skin != null && skin.texture() != null) {
+                        return skin;
+                    }
+                }
             }
-            return this.skinLookup.get();
+        } catch (Throwable ignored) {
         }
-        return DefaultPlayerSkin.get(this.getUUID());
+        UUID uuid = this.getUUID();
+        return DefaultPlayerSkin.get(uuid != null ? uuid : net.minecraft.Util.NIL_UUID);
     }
 }

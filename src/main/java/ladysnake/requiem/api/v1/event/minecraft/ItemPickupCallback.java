@@ -17,8 +17,8 @@
  */
 package ladysnake.requiem.api.v1.event.minecraft;
 
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
+import ladysnake.requiem.compat.fabric.api.event.Event;
+import ladysnake.requiem.compat.fabric.api.event.EventFactory;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionResult;

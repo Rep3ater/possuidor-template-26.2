@@ -11,6 +11,7 @@ import ladysnake.requiem.api.v1.remnant.RemnantComponent;
 import ladysnake.requiem.client.particle.GenericRequiemParticle;
 import ladysnake.requiem.client.particle.GhostParticle;
 import ladysnake.requiem.client.render.entity.MorticianEntityRenderer;
+import ladysnake.requiem.client.render.entity.SmokeWraithRenderer;
 import ladysnake.requiem.client.render.entity.PlayerShellEntityRenderer;
 import ladysnake.requiem.client.render.entity.HomunculusEntityRenderer;
 import ladysnake.requiem.client.render.entity.ImmortalHomunculusEntityRenderer;
@@ -85,6 +86,7 @@ public final class RequiemClient {
     private static int parmenidesPreviewRequestedChunkX = Integer.MIN_VALUE;
     private static int parmenidesPreviewRequestedChunkZ = Integer.MIN_VALUE;
     private static int parmenidesPreviewDimension = -1;
+    private static boolean amonFutureAltDown;
 
     public static ResourceLocation activePostEffect() {
         return activePostEffect;
@@ -98,14 +100,20 @@ public final class RequiemClient {
                 activePostEffect = null;
             }
         } else if (!effect.equals(activePostEffect)) {
-            mc.gameRenderer.loadEffect(effect);
-            activePostEffect = effect;
+            try {
+                mc.gameRenderer.loadEffect(effect);
+                activePostEffect = effect;
+            } catch (Exception e) {
+                ladysnake.requiem.Requiem.LOGGER.warn("Failed to load post effect shader {}: {}", effect, e.getMessage());
+                activePostEffect = effect;
+            }
         }
     }
 
     public static KeyMapping DISSOCIATION_KEY;
     public static KeyMapping CONSTRUCT_ACTION_KEY;
     public static KeyMapping CONSTRUCT_SECONDARY_KEY;
+    public static KeyMapping AMON_FUTURE_KEY;
 
     public static void init(IEventBus modEventBus) {
         modEventBus.addListener(ClientMessageHandling::registerPayloadHandlers);
@@ -113,8 +121,34 @@ public final class RequiemClient {
         modEventBus.addListener(RequiemClient::onRegisterLayerDefinitions);
         modEventBus.addListener(RequiemClient::onRegisterKeyMappings);
         modEventBus.addListener(RequiemClient::onRegisterParticleProviders);
+        modEventBus.addListener(RequiemClient::onRegisterItemColors);
+        modEventBus.addListener(ladysnake.requiem.client.marbas.CannabisVisionEffect::registerReloadListener);
         NeoForge.EVENT_BUS.addListener(RequiemClient::onClientTick);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+            ladysnake.requiem.client.marbas.BuzzMusic::selectMusic);
         NeoForge.EVENT_BUS.addListener(RequiemClient::onRenderPlayerPre);
+        ladysnake.requiem.common.god.GodAbilitySystem.registerClientHooks(
+            ladysnake.requiem.client.god.GodClientState::isGod,
+            ladysnake.requiem.client.god.GodClientState::primaryColor,
+            ladysnake.requiem.client.god.GodClientState::secondaryColor
+        );
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodClientState::onRenderPlayerPost);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodClientState::onRenderLevelStage);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.AmonProjectionRenderer::render);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.AmonFutureSimulationClient::renderWorld);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodClientState::onClientChat);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodBlessedGroundRenderer::render);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneClientState::onMouseButtonPre);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneClientState::onKeyInput);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneClientState::onComputeCameraAngles);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneClientState::onComputeFov);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneClientState::onComputeFogColor);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneClientState::onRenderFog);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneRenderer::onRenderLivingPre);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneRenderer::onRenderLivingPost);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneRenderer::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodDomainEnvironmentRenderer::onRenderLevelStage);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodDustTransitionRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.render.ParmenidesChunkPreviewRenderer::render);
         NeoForge.EVENT_BUS.addListener(RequiemClient::onRenderLivingPre);
         NeoForge.EVENT_BUS.addListener(RequiemClient::onRenderHand);
@@ -128,9 +162,10 @@ public final class RequiemClient {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(RequiemEntities.CURED_VILLAGER, VillagerRenderer::new);
-        event.registerEntityRenderer(RequiemEntities.CURED_PIGLIN, context -> new PiglinRenderer(context, ModelLayers.PIGLIN, ModelLayers.PIGLIN_INNER_ARMOR, ModelLayers.PIGLIN_OUTER_ARMOR, false));
-        event.registerEntityRenderer(RequiemEntities.CURED_PIGLIN_BRUTE, context -> new PiglinRenderer(context, ModelLayers.PIGLIN_BRUTE, ModelLayers.PIGLIN_BRUTE_INNER_ARMOR, ModelLayers.PIGLIN_BRUTE_OUTER_ARMOR, false));
+        event.registerEntityRenderer(RequiemEntities.CURED_PIGLIN, context -> new ladysnake.requiem.client.render.entity.CuredPiglinRenderer(context, ModelLayers.PIGLIN, ModelLayers.PIGLIN_INNER_ARMOR, ModelLayers.PIGLIN_OUTER_ARMOR, false, false));
+        event.registerEntityRenderer(RequiemEntities.CURED_PIGLIN_BRUTE, context -> new ladysnake.requiem.client.render.entity.CuredPiglinRenderer(context, ModelLayers.PIGLIN_BRUTE, ModelLayers.PIGLIN_BRUTE_INNER_ARMOR, ModelLayers.PIGLIN_BRUTE_OUTER_ARMOR, false, true));
         event.registerEntityRenderer(RequiemEntities.MORTICIAN, MorticianEntityRenderer::new);
+        event.registerEntityRenderer(RequiemEntities.SMOKE_WRAITH, SmokeWraithRenderer::new);
         event.registerEntityRenderer(RequiemEntities.RELEASED_SOUL, NoopRenderer::new);
         event.registerEntityRenderer(RequiemEntities.OBELISK_SOUL, NoopRenderer::new);
 
@@ -142,6 +177,7 @@ public final class RequiemClient {
     }
 
     public static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
+        event.registerLayerDefinition(ladysnake.requiem.client.model.SmokeWraithModel.CREST_LAYER, ladysnake.requiem.client.model.SmokeWraithModel::createCrestLayer);
         event.registerLayerDefinition(HomunculusModel.LAYER_LOCATION, HomunculusModel::createBodyLayer);
         event.registerLayerDefinition(ImmortalHomunculusModel.LAYER_LOCATION, ImmortalHomunculusModel::createBodyLayer);
     }
@@ -170,6 +206,14 @@ public final class RequiemClient {
             "key.categories.gameplay"
         );
         event.register(CONSTRUCT_SECONDARY_KEY);
+
+        AMON_FUTURE_KEY = new KeyMapping(
+            "key.requiem.amon_future",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_LEFT_ALT,
+            "key.categories.gameplay"
+        );
+        event.register(AMON_FUTURE_KEY);
     }
 
     public static void onRegisterParticleProviders(RegisterParticleProvidersEvent event) {
@@ -181,11 +225,20 @@ public final class RequiemClient {
         event.registerSpriteSet(RequiemParticleTypes.OBELISK_SOUL, GenericRequiemParticle.SimpleProvider::new);
         event.registerSpriteSet(RequiemParticleTypes.SOUL_TRAIL, GenericRequiemParticle.WispTrailProvider::new);
         event.registerSpriteSet(RequiemParticleTypes.ENTITY_DUST, GenericRequiemParticle.EntityDustProvider::new);
+        event.registerSpriteSet(RequiemParticleTypes.GOD_BLESSED, ladysnake.requiem.client.particle.GodBlessedParticle.Provider::new);
+    }
+
+    public static void onRegisterItemColors(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event) {
+        event.register(
+            (stack, tintIndex) -> tintIndex == 0 ? ladysnake.requiem.common.god.GodTintedAxeHelper.getAnimatedTintColor(stack) : 0xFFFFFFFF,
+            Items.IRON_AXE
+        );
     }
 
     public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
         Player player = event.getEntity();
-        if (ladysnake.requiem.client.locki.LockiClientState.isInvisibleMode(player.getId())
+        if (ladysnake.requiem.client.god.GodDustTransitionRenderer.shouldHidePlayerDuringMaterialize(player.getId())
+                || ladysnake.requiem.client.locki.LockiClientState.isInvisibleMode(player.getId())
                 || PossessionComponent.get(player).isPossessionOngoing()) {
             event.setCanceled(true);
         }
@@ -217,6 +270,7 @@ public final class RequiemClient {
     }
 
     public static void onRenderGuiPre(RenderGuiEvent.Pre event) {
+        ladysnake.requiem.client.marbas.CannabisVisionEffect.render(event);
         if (ladysnake.requiem.client.marbas.MarbasRealityDegradationState.getImpactFrameTicks() > 0) {
             ladysnake.requiem.client.marbas.MarbasRealityDegradationState.renderImpactFrame(event.getGuiGraphics());
         }
@@ -243,6 +297,10 @@ public final class RequiemClient {
 
     public static void onRenderGuiPost(RenderGuiEvent.Post event) {
         ladysnake.requiem.client.render.SpeechBubbleRenderer.renderHudBubble(event.getGuiGraphics());
+        ladysnake.requiem.client.god.GodChatHudRenderer.render(
+            event.getGuiGraphics(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        ladysnake.requiem.client.god.GodCutsceneRenderer.renderHud(
+            event.getGuiGraphics(), event.getPartialTick());
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !RemnantComponent.isIncorporeal(mc.player)
                 || (ladysnake.requiem.client.locki.LockiClientState.isLockiModeActive()
@@ -332,6 +390,8 @@ public final class RequiemClient {
     }
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        ladysnake.requiem.client.marbas.CannabisVisionEffect.reset();
+        ladysnake.requiem.client.marbas.BuzzMusic.stop(Minecraft.getInstance());
         ladysnake.requiem.client.marbas.MarbasRealityDegradationState.clearAll();
         ladysnake.requiem.client.SpeechLanguageSync.reset();
         ladysnake.requiem.client.SpeechBubbleClientState.clear();
@@ -341,15 +401,33 @@ public final class RequiemClient {
         parmenidesPreviewRequestedChunkX = Integer.MIN_VALUE;
         parmenidesPreviewRequestedChunkZ = Integer.MIN_VALUE;
         parmenidesPreviewDimension = -1;
+        amonFutureAltDown = false;
+        ladysnake.requiem.client.god.AmonFutureSimulationClient.clear();
         ParmenidesClientState.clearPreview();
         activePostEffect = null;
         ladysnake.requiem.client.locki.LockiClientState.reset();
+        ladysnake.requiem.client.god.GodClientState.clear();
+        ladysnake.requiem.client.god.AmonProjectionRenderer.clear();
+        ladysnake.requiem.client.god.GodCutsceneClientState.clear();
+        ladysnake.requiem.client.god.GodDustTransitionRenderer.clear();
     }
 
     public static void onClientTick(ClientTickEvent.Post event) {
         ladysnake.requiem.client.marbas.MarbasRealityDegradationState.tick();
         ladysnake.requiem.client.SpeechBubbleClientState.tick();
+        ladysnake.requiem.client.god.GodClientState.tick();
+        ladysnake.requiem.client.god.GodCutsceneClientState.tick();
+        ladysnake.requiem.client.god.GodDustTransitionRenderer.tick();
         Minecraft mc = Minecraft.getInstance();
+        ladysnake.requiem.client.god.AmonFutureSimulationClient.tick(mc);
+        ladysnake.requiem.client.marbas.BuzzMusic.tick(mc);
+        // Scoreboard tags are server-authoritative and are not guaranteed to exist on the client.
+        // Send the edge for any local player; the server validates the Amon tag and selected mode.
+        boolean amonAltDown = mc.player != null && AMON_FUTURE_KEY != null && AMON_FUTURE_KEY.isDown();
+        if (mc.getConnection() != null && amonAltDown != amonFutureAltDown) {
+            PacketDistributor.sendToServer(new RequiemNetworking.AmonSimulationInputPayload(amonAltDown));
+        }
+        amonFutureAltDown = amonAltDown;
         ladysnake.requiem.client.SpeechLanguageSync.tick(mc);
         ladysnake.requiem.client.locki.LockiClientState.tick();
         if (mc.level != null && mc.player != null) {

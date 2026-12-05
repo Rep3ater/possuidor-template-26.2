@@ -88,6 +88,11 @@ public final class RequiemEntities {
         .noSummon()
         .build(Requiem.id("parmenides_projection").toString());
 
+    public static final EntityType<SmokeWraithEntity> SMOKE_WRAITH = EntityType.Builder
+        .<SmokeWraithEntity>of(SmokeWraithEntity::new, MobCategory.MONSTER)
+        .sized(0.45F, 0.9F).clientTrackingRange(8).noSave().noSummon()
+        .build(Requiem.id("smoke_wraith").toString());
+
     public static final EntityType<MorticianEntity> MORTICIAN = EntityType.Builder.<MorticianEntity>of(MorticianEntity::new, MobCategory.CREATURE)
         .sized(0.6f, 1.95f)
         .build(Requiem.id("mortician").toString());
@@ -98,7 +103,9 @@ public final class RequiemEntities {
         .updateInterval(2)
         .build(Requiem.id("robotic_construct").toString());
 
-    public static final EntityType<HomunculusEntity> HOMUNCULUS = EntityType.Builder.<HomunculusEntity>of(HomunculusEntity::new, MobCategory.CREATURE)
+    // Homunculi are created through Marbas' cauldron and stored-body mechanics. MISC keeps
+    // the entity out of vanilla's natural creature spawning pools without blocking those paths.
+    public static final EntityType<HomunculusEntity> HOMUNCULUS = EntityType.Builder.<HomunculusEntity>of(HomunculusEntity::new, MobCategory.MISC)
         .sized(0.6f, 1.8f).clientTrackingRange(8).updateInterval(3)
         .build(Requiem.id("homunculus").toString());
 
@@ -115,6 +122,7 @@ public final class RequiemEntities {
         helper.register(Requiem.id("cured_piglin"), CURED_PIGLIN);
         helper.register(Requiem.id("cured_piglin_brute"), CURED_PIGLIN_BRUTE);
         helper.register(Requiem.id("mortician"), MORTICIAN);
+        helper.register(Requiem.id("smoke_wraith"), SMOKE_WRAITH);
         helper.register(Requiem.id("robotic_construct"), ROBOTIC_CONSTRUCT);
         helper.register(Requiem.id("homunculus"), HOMUNCULUS);
         helper.register(Requiem.id("immortal_homunculus"), IMMORTAL_HOMUNCULUS);

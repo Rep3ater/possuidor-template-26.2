@@ -54,6 +54,17 @@ public final class RequiemParticleTypes {
             return WispTrailParticleEffect.STREAM_CODEC;
         }
     };
+    public static final ParticleType<GodBlessedParticleOptions> GOD_BLESSED = new ParticleType<>(false) {
+        @Override
+        public MapCodec<GodBlessedParticleOptions> codec() {
+            return GodBlessedParticleOptions.CODEC;
+        }
+
+        @Override
+        public StreamCodec<? super ByteBuf, GodBlessedParticleOptions> streamCodec() {
+            return GodBlessedParticleOptions.STREAM_CODEC;
+        }
+    };
 
     public static void register(RegisterEvent.RegisterHelper<ParticleType<?>> helper) {
         helper.register(Requiem.id("attrition"), ATTRITION);
@@ -64,6 +75,7 @@ public final class RequiemParticleTypes {
         helper.register(Requiem.id("obelisk_soul"), OBELISK_SOUL);
         helper.register(Requiem.id("penance"), PENANCE);
         helper.register(Requiem.id("soul_trail"), SOUL_TRAIL);
+        helper.register(Requiem.id("god_blessed"), GOD_BLESSED);
     }
 
     public static void init() {

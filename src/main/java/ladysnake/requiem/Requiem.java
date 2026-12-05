@@ -25,6 +25,7 @@ import ladysnake.requiem.common.command.RequiemCommand;
 import ladysnake.requiem.common.dialogue.RemnantChoiceDialogueAction;
 import ladysnake.requiem.common.enchantment.RequiemEnchantments;
 import ladysnake.requiem.common.entity.RequiemEntities;
+import ladysnake.requiem.common.entity.SmokeWraithEntity;
 import ladysnake.requiem.common.entity.RequiemEntityAttributes;
 import ladysnake.requiem.common.entity.RequiemTrackedDataHandlers;
 import ladysnake.requiem.common.entity.ai.brain.PandemoniumMemoryModules;
@@ -140,6 +141,8 @@ public final class Requiem {
         event.register(Registries.ATTRIBUTE, RequiemEntityAttributes::register);
         event.register(Registries.MOB_EFFECT, RequiemStatusEffects::register);
         event.register(Registries.POTION, RequiemPotions::register);
+        event.register(Registries.RECIPE_SERIALIZER, id("cannabis_seasoning"),
+            () -> ladysnake.requiem.common.item.CannabisSeasoningRecipe.SERIALIZER);
         event.register(Registries.BLOCK, RequiemBlocks::registerBlocks);
         event.register(Registries.ITEM, helper -> {
             RequiemBlocks.registerBlockItems(helper);
@@ -168,6 +171,7 @@ public final class Requiem {
         event.put(RequiemEntities.PLAYER_SHELL, PlayerShellEntity.createPlayerShellAttributes().build());
         event.put(RequiemEntities.PARMENIDES_PROJECTION, PlayerShellEntity.createPlayerShellAttributes().build());
         event.put(RequiemEntities.MORTICIAN, MorticianEntity.createMorticianAttributes().build());
+        event.put(RequiemEntities.SMOKE_WRAITH, SmokeWraithEntity.createWraithAttributes().build());
         event.put(RequiemEntities.ROBOTIC_CONSTRUCT, ladysnake.requiem.common.construct.entity.RoboticConstructEntity.createAttributes().build());
         event.put(RequiemEntities.HOMUNCULUS, ladysnake.requiem.common.entity.HomunculusEntity.createAttributes().build());
         event.put(RequiemEntities.IMMORTAL_HOMUNCULUS, ladysnake.requiem.common.entity.ImmortalHomunculusEntity.createAttributes().build());

@@ -57,6 +57,9 @@ public final class RequiemStatusEffects {
     public static final DeferredHolder<MobEffect, MobEffect> BRAIN_DAMAGE = DeferredHolder.create(Registries.MOB_EFFECT, Requiem.id("brain_damage"));
     public static final DeferredHolder<MobEffect, MobEffect> HOMUNCULUS_MENTAL_HEALTH = DeferredHolder.create(Registries.MOB_EFFECT, Requiem.id("homunculus_mental_health"));
 
+    public static final DeferredHolder<MobEffect, MobEffect> CANNABIS_ONSET = DeferredHolder.create(Registries.MOB_EFFECT, Requiem.id("cannabis_onset"));
+    public static final DeferredHolder<MobEffect, MobEffect> UNSTEADY_AIM = DeferredHolder.create(Registries.MOB_EFFECT, Requiem.id("unsteady_aim"));
+
     public static void register(RegisterEvent.RegisterHelper<MobEffect> helper) {
         helper.register(Requiem.id("attrition"), new AttritionStatusEffect(MobEffectCategory.HARMFUL, 0xAA3322)
             .addAttributeModifier(Attributes.MAX_HEALTH, Requiem.id("attrition.max_health"), -0.2, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
@@ -66,6 +69,8 @@ public final class RequiemStatusEffects {
         helper.register(Requiem.id("penance"), new PenanceStatusEffect(MobEffectCategory.HARMFUL, 0xB6FF00));
         helper.register(Requiem.id("shared_body"), new SharedBodyStatusEffect(MobEffectCategory.NEUTRAL, 0x8E7CFF));
         helper.register(Requiem.id("white_vision"), new WhiteVisionStatusEffect());
+        helper.register(Requiem.id("cannabis_onset"), new CannabisOnsetStatusEffect());
+        helper.register(Requiem.id("unsteady_aim"), new UnsteadyAimStatusEffect());
         helper.register(Requiem.id("nucleus_transition"), new NucleusTransitionStatusEffect());
         helper.register(Requiem.id("ash_lung"), new CorruptionMarkerStatusEffect(0xB5A58A));
         helper.register(Requiem.id("brain_damage"), new CorruptionMarkerStatusEffect(0xB47AC7));

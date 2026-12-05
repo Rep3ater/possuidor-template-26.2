@@ -14,12 +14,15 @@ import ladysnake.requiem.api.v1.event.requiem.PossessionEvents;
 import ladysnake.requiem.common.entity.PlayerShellEntity;
 import ladysnake.requiem.common.entity.effect.AttritionStatusEffect;
 import ladysnake.requiem.common.entity.effect.RequiemStatusEffects;
+import ladysnake.requiem.common.god.AmonPresentConstruction;
+import ladysnake.requiem.common.god.GodAbilitySystem;
 import ladysnake.requiem.common.item.EmptySoulVesselItem;
 import ladysnake.requiem.common.remnant.PlayerBodyTracker;
 import ladysnake.requiem.common.locki.PhenexAbilitySystem;
 import ladysnake.requiem.common.locki.PhenexStructureSystem;
 import ladysnake.requiem.common.locki.NucleusManager;
 import ladysnake.requiem.common.locki.MarbasAbilitySystem;
+import ladysnake.requiem.common.locki.MarbasCannabisFarming;
 import ladysnake.requiem.common.remnant.PlayerSplitter;
 import ladysnake.requiem.common.remnant.RemnantComponentImpl;
 import ladysnake.requiem.core.record.EntityPositionClerk;
@@ -62,6 +65,7 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 public final class RequiemForgeEvents {
@@ -72,10 +76,22 @@ public final class RequiemForgeEvents {
 
     public static void init() {
         NeoForge.EVENT_BUS.register(RequiemForgeEvents.class);
+        NeoForge.EVENT_BUS.register(MarbasCannabisFarming.class);
+        NeoForge.EVENT_BUS.register(ladysnake.requiem.common.item.CannabisSeasoning.class);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.common.entity.effect.UnsteadyAimStatusEffect::onEntityTick);
     }
 
     @SubscribeEvent
     public static void onServerChat(ServerChatEvent event) {
+        if (event.getPlayer() instanceof ServerPlayer player
+                && ladysnake.requiem.common.god.AmonFutureSimulation.isProtected(player)) {
+            event.setCanceled(true);
+            return;
+        }
+        GodAbilitySystem.onChat(event);
+        if (event.isCanceled()) return;
+        ladysnake.requiem.common.god.AmonTemporalModes.onChat(event);
+        if (event.isCanceled()) return;
         ladysnake.requiem.common.SayItCompatibilityManager.onChat(event);
         if (event.isCanceled()) return;
         NucleusManager.onChat(event);
@@ -83,10 +99,17 @@ public final class RequiemForgeEvents {
         MarbasAbilitySystem.onChat(event);
         if (event.isCanceled()) return;
         PhenexAbilitySystem.onChat(event);
+        if (event.isCanceled()) return;
+        ladysnake.requiem.common.locki.HauresAbilitySystem.onChat(event);
     }
 
     @SubscribeEvent
     public static void onPhenexBlockPlaced(BlockEvent.EntityPlaceEvent event) {
+        if (event.getLevel() instanceof ServerLevel level
+                && ladysnake.requiem.common.god.AmonPresentConstruction.isCommitLocked(level, event.getPos())) {
+            event.setCanceled(true);
+            return;
+        }
         PhenexStructureSystem.onBlockPlaced(event);
     }
 
@@ -96,8 +119,16 @@ public final class RequiemForgeEvents {
     }
 
     @SubscribeEvent
+    public static void onChunkLoad(ChunkEvent.Load event) {
+        ladysnake.requiem.common.locki.HauresAbilitySystem.onChunkLoad(event);
+    }
+
+    @SubscribeEvent
     public static void onPlayerClone(PlayerEvent.Clone event) {
         if (event.getOriginal() instanceof ServerPlayer original && event.getEntity() instanceof ServerPlayer clone) {
+            ladysnake.requiem.common.god.AmonFutureSimulation.onClone(original, clone);
+            GodAbilitySystem.onPlayerClone(original, clone);
+            ladysnake.requiem.common.god.AmonTemporalModes.onPlayerClone(original, clone);
             boolean wasDeath = event.isWasDeath();
             boolean splitting = ((RemnantComponentImpl) RemnantComponent.get(original)).isSplitting();
             PrepareRespawnCallback.EVENT.invoker().prepareRespawn(original, clone, !wasDeath && !splitting);
@@ -116,19 +147,46 @@ public final class RequiemForgeEvents {
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             ladysnake.requiem.common.SayItCompatibilityManager.onLogin(player);
+            ladysnake.requiem.common.god.AmonFutureSimulation.onLogin(player);
+            GodAbilitySystem.onPlayerLoggedIn(player);
+            ladysnake.requiem.common.god.AmonTemporalModes.onPlayerLoggedIn(player);
         }
     }
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            ladysnake.requiem.common.god.AmonFutureSimulation.onLogout(player);
             ladysnake.requiem.common.ghost.ParmenidesManager.clearProjections(player);
             ladysnake.requiem.common.SayItCompatibilityManager.onLogout(player);
+            GodAbilitySystem.onPlayerLoggedOut(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof ServerPlayer tracker) {
+            GodAbilitySystem.onStartTracking(tracker, event.getTarget());
+        }
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onAmonLethalDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre event) {
+        if (event.getEntity() instanceof ServerPlayer player
+                && event.getNewDamage() - player.getAbsorptionAmount() >= player.getHealth()
+                && ladysnake.requiem.common.god.AmonFutureSimulation.requestReset(player)) {
+            event.setNewDamage(0);
         }
     }
 
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player
+                && ladysnake.requiem.common.god.AmonFutureSimulation.requestReset(player)) {
+            event.setCanceled(true);
+            player.setHealth(1.0F);
+            return;
+        }
         if (event.getSource().getEntity() instanceof ladysnake.requiem.common.entity.ImmortalHomunculusEntity attacker
                 && attacker.level() instanceof ServerLevel level) {
             // Match the infected homunculus' olive-yellow dust: /particle dust{color:[0.59,0.57,0.11],scale:1}.
@@ -159,6 +217,12 @@ public final class RequiemForgeEvents {
                 return;
             }
             ladysnake.requiem.common.locki.LockiSpiritSystem.onDeath(player);
+            if (GodAbilitySystem.isCreativeGod(player)) {
+                if (GodAbilitySystem.isNonEntityOrGodKillerDamage(player, event.getSource())) {
+                    // Let Gods genuinely die when killed by non-entity damage (TNT, stalactites, ejector arrows) or God Killer
+                    return;
+                }
+            }
             RemnantComponent remnant = RemnantComponent.get(player);
             if (!remnant.hasChosenRemnantType()) {
                 DeathSuspender suspender = DeathSuspender.get(player);
@@ -280,6 +344,18 @@ public final class RequiemForgeEvents {
         Entity target = event.getTarget();
         ItemStack held = event.getItemStack();
 
+        if (GodAbilitySystem.onRightClick(player, event.getHand())) {
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            event.setCanceled(true);
+            return;
+        }
+        if (ladysnake.requiem.common.god.GodSeveredHeadHelper.isBleedingSeveredHead(event.getItemStack())) {
+            player.startUsingItem(event.getHand());
+            event.setCancellationResult(InteractionResult.CONSUME);
+            event.setCanceled(true);
+            return;
+        }
+
         if (!event.getLevel().isClientSide()
                 && target instanceof ladysnake.requiem.common.entity.ImmortalHomunculusEntity) {
             // The suffering form ignores ordinary right-clicks, including ability handlers that
@@ -351,14 +427,40 @@ public final class RequiemForgeEvents {
     @SubscribeEvent
     public static void onBreakBlock(BlockEvent.BreakEvent event) {
         Player player = event.getPlayer();
+        if (event.getLevel() instanceof ServerLevel level
+                && ladysnake.requiem.common.god.AmonPresentConstruction.isCommitLocked(level, event.getPos())) {
+            event.setCanceled(true);
+            return;
+        }
         if (player != null && RemnantComponent.isIncorporeal(player) && !player.isCreative()) {
             event.setCanceled(true);
+            return;
         }
+        GodAbilitySystem.onBreakBlock(event);
     }
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         Player player = event.getEntity();
+        if (event.getLevel() instanceof ServerLevel level
+                && (AmonPresentConstruction.isCommitLocked(level, event.getPos())
+                    || (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isProtected(serverPlayer)
+                        && level.getBlockState(event.getPos()).is(net.minecraft.world.level.block.Blocks.ENDER_CHEST)))) {
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
+            return;
+        }
+        if (ladysnake.requiem.common.god.GodSeveredHeadHelper.isBleedingSeveredHead(event.getItemStack())) {
+            player.startUsingItem(event.getHand());
+            event.setCancellationResult(InteractionResult.CONSUME);
+            event.setCanceled(true);
+            return;
+        }
+        if (GodAbilitySystem.onRightClick(player, event.getHand())) {
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            event.setCanceled(true);
+            return;
+        }
         if (!event.getLevel().isClientSide() && player instanceof ServerPlayer serverPlayer) {
             // This ritual bucket must never fall through to vanilla fluid/block placement.
             if (MarbasAbilitySystem.isSulfurBucket(event.getItemStack())) {
@@ -402,8 +504,29 @@ public final class RequiemForgeEvents {
     }
 
     @SubscribeEvent
+    public static void onLivingUseItemTick(net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Tick event) {
+        ladysnake.requiem.common.god.GodSeveredHeadHelper.onUseTick(event.getEntity(), event.getItem(), event.getDuration());
+    }
+
+    @SubscribeEvent
+    public static void onLivingUseItemFinish(net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish event) {
+        ladysnake.requiem.common.god.GodSeveredHeadHelper.onFinishEating(event.getEntity(), event.getItem());
+    }
+
+    @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         Player player = event.getEntity();
+        if (ladysnake.requiem.common.god.GodSeveredHeadHelper.isBleedingSeveredHead(event.getItemStack())) {
+            player.startUsingItem(event.getHand());
+            event.setCancellationResult(InteractionResult.CONSUME);
+            event.setCanceled(true);
+            return;
+        }
+        if (GodAbilitySystem.onRightClick(player, event.getHand())) {
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            event.setCanceled(true);
+            return;
+        }
         if (!event.getLevel().isClientSide() && player instanceof ServerPlayer serverPlayer
                 && PhenexAbilitySystem.onUseItem(serverPlayer, event.getItemStack(), player.isShiftKeyDown())) {
             event.setCancellationResult(InteractionResult.SUCCESS);
@@ -471,8 +594,12 @@ public final class RequiemForgeEvents {
 
     @SubscribeEvent
     public static void onItemPickup(ItemEntityPickupEvent.Pre event) {
-        NucleusManager.onPickupPre(event);
         Player player = event.getPlayer();
+        if (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isCommitting(serverPlayer)) {
+            event.setCanPickup(TriState.FALSE);
+            return;
+        }
+        NucleusManager.onPickupPre(event);
         if (RemnantComponent.isIncorporeal(player)) {
             event.setCanPickup(TriState.FALSE);
             return;
@@ -488,8 +615,19 @@ public final class RequiemForgeEvents {
         }
     }
 
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onEntityInvulnerabilityCheck(net.neoforged.neoforge.event.entity.EntityInvulnerabilityCheckEvent event) {
+        GodAbilitySystem.onEntityInvulnerabilityCheck(event);
+    }
+
     @SubscribeEvent
     public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && AmonPresentConstruction.isCommitting(player)) {
+            event.setCanceled(true);
+            return;
+        }
+        GodAbilitySystem.onLivingIncomingDamage(event);
+        if (event.isCanceled()) return;
         if (MarbasAbilitySystem.onBerserkDamage(event)) return;
         if (event.getEntity() instanceof PlayerShellEntity shell
                 && ladysnake.requiem.common.ghost.ParmenidesManager.isProjection(shell)) {
@@ -616,6 +754,10 @@ public final class RequiemForgeEvents {
         } else {
             alterer.serverTick();
             if (player instanceof ServerPlayer serverPlayer) {
+                ladysnake.requiem.common.god.AmonFutureSimulation.tickPlayer(serverPlayer);
+                GodAbilitySystem.tickPlayer(serverPlayer);
+                ladysnake.requiem.common.god.AmonTemporalModes.tickPlayer(serverPlayer);
+                ladysnake.requiem.common.locki.HauresAbilitySystem.tickPlayer(serverPlayer);
                 ladysnake.requiem.common.ghost.ParmenidesManager.tick(serverPlayer);
                 if (serverPlayer.tickCount % 20 == 0) {
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(

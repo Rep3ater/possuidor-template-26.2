@@ -1,0 +1,16 @@
+{
+  "targets": ["swap"],
+  "passes": [
+    {
+      "name": "requiem:dichromatic",
+      "intarget": "minecraft:main",
+      "outtarget": "swap",
+      "uniforms": [{ "name": "Highlight", "values": [0.16, 1.0, 0.34] }]
+    },
+    {
+      "name": "blit",
+      "intarget": "swap",
+      "outtarget": "minecraft:main"
+    }
+  ]
+}

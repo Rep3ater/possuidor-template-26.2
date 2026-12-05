@@ -25,6 +25,7 @@ import ladysnake.requiem.common.item.dispensing.RequiemDispenserBehaviors;
 import ladysnake.requiem.common.remnant.RemnantTypes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -32,10 +33,12 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Rarity;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.block.ComposterBlock;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
@@ -71,6 +74,23 @@ public final class RequiemItems {
     public static final Item EMBRYO = new Item(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
     public static final Item VESSEL_SHARD = new Item(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON));
     public static final Item HOMUNCULUS = new Item(new Item.Properties().stacksTo(1).rarity(Rarity.RARE));
+    public static final Item CANNABIS_SEEDS = new CannabisSeedsItem(RequiemBlocks.CANNABIS, new Item.Properties());
+    public static final Item CANNABIS_FLOWER = new Item(new Item.Properties());
+    public static final Item DRIED_CANNABIS_FLOWER = new Item(new Item.Properties());
+    public static final Item CANNABIS_CLAY_JAR = new Item(new Item.Properties());
+    public static final Item MATE_GOURD = new Item(new Item.Properties());
+    public static final Item MARBAS_INFUSION = new CannabisConsumableItem(new Item.Properties().stacksTo(16)
+        .food(new FoodProperties.Builder().nutrition(2).saturationModifier(0.3F).alwaysEdible()
+            .usingConvertsTo(MATE_GOURD).build()), CannabisConsumableItem.Preparation.INFUSION);
+    public static final Item HONEY_FLOWER_BISCUIT = new CannabisConsumableItem(new Item.Properties()
+        .food(new FoodProperties.Builder().nutrition(6).saturationModifier(0.6F).build()),
+        CannabisConsumableItem.Preparation.BISCUIT);
+    public static final Item CLAY_PIPE = new Item(new Item.Properties().stacksTo(16));
+    public static final Item FILLED_CLAY_PIPE = new CannabisConsumableItem(new Item.Properties().stacksTo(16)
+        .food(new FoodProperties.Builder().alwaysEdible().fast().usingConvertsTo(CLAY_PIPE).build()),
+        CannabisConsumableItem.Preparation.PIPE);
+    public static final ResourceKey<JukeboxSong> BUZZ_REGGAE_SONG = ResourceKey.create(Registries.JUKEBOX_SONG, Requiem.id("buzz_reggae"));
+    public static final Item MUSIC_DISC_BUZZ = new Item(new Item.Properties().stacksTo(1).rarity(Rarity.RARE).jukeboxPlayable(BUZZ_REGGAE_SONG));
     public static final Item MORTICIAN_SPAWN_EGG = new DeferredSpawnEggItem(() -> RequiemEntities.MORTICIAN, 0x4B3323, 0xC7B59D, new Item.Properties());
 
     public static final Map<MobEffect, IchorVesselItem> vesselsByEffect = new LinkedHashMap<>();
@@ -116,6 +136,16 @@ public final class RequiemItems {
         registerItem(helper, EMBRYO, "embryo", CreativeModeTabs.INGREDIENTS);
         registerItem(helper, VESSEL_SHARD, "vessel_shard", CreativeModeTabs.INGREDIENTS);
         registerItem(helper, HOMUNCULUS, "homunculus", CreativeModeTabs.TOOLS_AND_UTILITIES);
+        registerItem(helper, CANNABIS_SEEDS, "cannabis_seeds", CreativeModeTabs.NATURAL_BLOCKS);
+        registerItem(helper, CANNABIS_FLOWER, "cannabis_flower", CreativeModeTabs.INGREDIENTS);
+        registerItem(helper, DRIED_CANNABIS_FLOWER, "dried_cannabis_flower", CreativeModeTabs.INGREDIENTS);
+        registerItem(helper, CANNABIS_CLAY_JAR, "cannabis_clay_jar", CreativeModeTabs.INGREDIENTS);
+        registerItem(helper, MATE_GOURD, "mate_gourd", CreativeModeTabs.INGREDIENTS);
+        registerItem(helper, MARBAS_INFUSION, "marbas_infusion", CreativeModeTabs.FOOD_AND_DRINKS);
+        registerItem(helper, HONEY_FLOWER_BISCUIT, "honey_flower_biscuit", CreativeModeTabs.FOOD_AND_DRINKS);
+        registerItem(helper, CLAY_PIPE, "clay_pipe", CreativeModeTabs.TOOLS_AND_UTILITIES);
+        registerItem(helper, FILLED_CLAY_PIPE, "filled_clay_pipe", CreativeModeTabs.TOOLS_AND_UTILITIES);
+        registerItem(helper, MUSIC_DISC_BUZZ, "music_disc_buzz", CreativeModeTabs.TOOLS_AND_UTILITIES);
         registerItem(helper, MORTICIAN_SPAWN_EGG, "mortician_spawn_egg", CreativeModeTabs.SPAWN_EGGS);
     }
 
@@ -130,6 +160,8 @@ public final class RequiemItems {
     }
 
     public static void postRegister() {
+        ComposterBlock.COMPOSTABLES.put(CANNABIS_SEEDS, 0.3F);
+        ComposterBlock.COMPOSTABLES.put(CANNABIS_FLOWER, 0.65F);
         vesselsByEffect.put(RequiemStatusEffects.ATTRITION.value(), ICHOR_VESSEL_ATTRITION);
         vesselsByEffect.put(RequiemStatusEffects.EMANCIPATION.value(), ICHOR_VESSEL_EMANCIPATION);
         vesselsByEffect.put(RequiemStatusEffects.PENANCE.value(), ICHOR_VESSEL_PENANCE);

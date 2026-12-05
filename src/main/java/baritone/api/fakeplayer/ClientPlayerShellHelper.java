@@ -6,6 +6,9 @@ import net.minecraft.world.level.Level;
 
 public final class ClientPlayerShellHelper {
     public static Player createClientShell(Level level) {
-        return new ClientPlayerShellEntity((ClientLevel) level, FakePlayers.generateGameProfile());
+        if (level instanceof ClientLevel clientLevel) {
+            return new ClientPlayerShellEntity(clientLevel, FakePlayers.generateGameProfile());
+        }
+        return null;
     }
 }

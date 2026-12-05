@@ -319,14 +319,17 @@ public final class MarbasAbilitySystem {
         return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
     }
 
-    /** Match the special bucket by path so both configured namespaces work. */
+    /** Sulfur-named buckets are ingredients and must not fall through to vanilla placement. */
     public static boolean isSulfurBucket(ItemStack stack) {
-        return stack != null && !stack.isEmpty()
-            && "sulfur_cube_bucket".equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+        if (stack == null || stack.isEmpty()) return false;
+        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
+        return path.contains("sulfur") && path.endsWith("_bucket");
     }
 
     private static boolean isSulfurIngredient(ItemStack stack) {
-        return stack.is(RequiemItems.SULFUR_CUBE) || isSulfurBucket(stack);
+        if (stack == null || stack.isEmpty()) return false;
+        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
+        return path.contains("sulfur") || isSulfurBucket(stack);
     }
 
     /**
@@ -341,7 +344,7 @@ public final class MarbasAbilitySystem {
             if (!player.getInventory().add(emptyBucket)) player.drop(emptyBucket, false);
             return;
         }
-        if (stack.is(RequiemItems.SULFUR_CUBE)) stack.shrink(1);
+        stack.shrink(1);
     }
 
     private static ItemEntity findEmbryoMarker(ServerLevel level, BlockPos cauldron) {
@@ -379,6 +382,9 @@ public final class MarbasAbilitySystem {
         var health = mob.getAttribute(Attributes.MAX_HEALTH);
         if (health != null && traits != null && traits.contains("health")) health.setBaseValue(80.0);
         mob.setHealth(mob.getMaxHealth());
+        if (mob instanceof ladysnake.requiem.common.entity.HomunculusColorHolder holder) {
+            holder.initializeSkinTone(level.getBiome(cauldron));
+        }
         if (!level.addFreshEntity(mob)) return null;
         playSoulTransferEffect(level, mob, true);
         return mob;

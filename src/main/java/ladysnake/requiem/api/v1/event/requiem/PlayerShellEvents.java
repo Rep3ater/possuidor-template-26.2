@@ -18,8 +18,8 @@
 package ladysnake.requiem.api.v1.event.requiem;
 
 import com.mojang.authlib.GameProfile;
-import net.fabricmc.fabric.api.event.Event;
-import net.fabricmc.fabric.api.event.EventFactory;
+import ladysnake.requiem.compat.fabric.api.event.Event;
+import ladysnake.requiem.compat.fabric.api.event.EventFactory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.ApiStatus;

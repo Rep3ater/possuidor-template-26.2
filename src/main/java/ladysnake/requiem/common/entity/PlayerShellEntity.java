@@ -179,6 +179,12 @@ public class PlayerShellEntity extends FakeServerPlayerEntity {
     public void die(net.minecraft.world.damagesource.DamageSource cause) {
         super.die(cause);
         if (!this.level().isClientSide()) {
+            try {
+                Class<?> remainsClass = Class.forName("com.pixelg.gore.server.Remains");
+                remainsClass.getMethod("onDeath", LivingEntity.class, net.minecraft.world.damagesource.DamageSource.class)
+                    .invoke(null, this, cause);
+            } catch (Throwable ignored) {
+            }
             this.getInventory().dropAll();
             this.remove(RemovalReason.KILLED);
         }

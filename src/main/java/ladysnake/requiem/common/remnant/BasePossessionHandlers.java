@@ -52,7 +52,7 @@ import ladysnake.requiem.core.entity.SoulHolderComponent;
 import ladysnake.requiem.core.possession.PossessedDataBase;
 import ladysnake.requiem.core.tag.RequiemCoreTags;
 import ladysnake.requiem.mixin.common.access.EndermanEntityAccessor;
-import net.fabricmc.fabric.api.util.TriState;
+import ladysnake.requiem.compat.fabric.api.util.TriState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;

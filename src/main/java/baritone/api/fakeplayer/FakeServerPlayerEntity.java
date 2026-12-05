@@ -27,6 +27,7 @@ public class FakeServerPlayerEntity extends FakePlayer implements AutomatoneFake
         this.entityType = type;
         this.displayProfile = profile;
         this.baritone = new DummyBaritoneImpl(this);
+        this.connection = new SafeFakePlayerNetHandler(world.getServer(), this);
     }
 
     @Override
@@ -40,8 +41,13 @@ public class FakeServerPlayerEntity extends FakePlayer implements AutomatoneFake
     }
 
     @Override
+    public GameProfile getGameProfile() {
+        return this.displayProfile != null ? this.displayProfile : super.getGameProfile();
+    }
+
+    @Override
     public GameProfile getDisplayProfile() {
-        return this.displayProfile != null ? this.displayProfile : this.getGameProfile();
+        return this.displayProfile != null ? this.displayProfile : super.getGameProfile();
     }
 
     @Override

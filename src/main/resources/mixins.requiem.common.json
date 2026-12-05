@@ -6,10 +6,19 @@
   "mixins": [
     "access.EndermanEntityAccessor",
     "access.ShulkerEntityAccessor",
+    "AmonSimulationAdvancementsMixin",
+    "AmonSimulationCommandsMixin",
+    "AmonSimulationDimensionMixin",
+    "AmonSimulationStatsMixin",
+    "HopperCannabisPickupMixin",
+    "MobCannabisPickupMixin",
+    "UnsteadyAimProjectileMixin",
     "possession.gameplay.ability.BlazeEntityAccessor",
     "possession.gameplay.ability.EvokerEntityAccessor",
     "possession.gameplay.ability.PufferfishEntityAccessor",
     "compat.AppleSkinSyncHandlerMixin",
+    "compat.FarmersDelightCookingPotMixin",
+    "compat.FarmersDelightCraftingMixin",
     "compat.SayItChallengeMixin"
   ],
   "injectors": {

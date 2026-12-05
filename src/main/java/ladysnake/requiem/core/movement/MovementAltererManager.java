@@ -42,7 +42,7 @@ import ladysnake.requiem.api.v1.util.SubDataManager;
 import ladysnake.requiem.core.RequiemCore;
 import ladysnake.requiem.core.util.serde.EntityTypeAdapter;
 import ladysnake.requiem.core.util.serde.TriStateTypeAdapter;
-import net.fabricmc.fabric.api.util.TriState;
+import ladysnake.requiem.compat.fabric.api.util.TriState;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;

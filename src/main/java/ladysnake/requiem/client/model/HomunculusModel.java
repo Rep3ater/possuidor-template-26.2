@@ -112,16 +112,109 @@ PartDefinition homunculus = partdefinition.addOrReplaceChild("homunculus", CubeL
         return LayerDefinition.create(meshdefinition, 64, 64);
     }
 
+    private int skinTint = 0xFFFFFFFF;
+
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int packedColor) {
-        this.root.render(poseStack, buffer, packedLight, packedOverlay, packedColor);
+        int color = net.minecraft.util.FastColor.ARGB32.multiply(packedColor, this.skinTint);
+        this.root.render(poseStack, buffer, packedLight, packedOverlay, color);
     }
 
     @Override
     public void setupAnim(HomunculusEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+        int color = entity.getSkinColor();
+        this.skinTint = (color != 0) ? color : 0xFFFFFFFF;
+
+        if (entity.isBaby()) {
+            // Stubby baby: short and wide torso & limbs with a normal-sized head
+            this.body.xScale = 0.72F;
+            this.body.yScale = 0.45F;
+            this.body.zScale = 0.72F;
+
+            // Stubby arms
+            this.leftArm.xScale = 0.70F;
+            this.leftArm.yScale = 0.45F;
+            this.leftArm.zScale = 0.70F;
+
+            this.rightArm.xScale = 0.70F;
+            this.rightArm.yScale = 0.45F;
+            this.rightArm.zScale = 0.70F;
+
+            // Stubby legs: short and stout
+            this.leftLeg.xScale = 0.75F;
+            this.leftLeg.yScale = 0.42F;
+            this.leftLeg.zScale = 0.75F;
+
+            this.rightLeg.xScale = 0.75F;
+            this.rightLeg.yScale = 0.42F;
+            this.rightLeg.zScale = 0.75F;
+
+            // Head stays normal full size
+            this.head.xScale = 1.0F;
+            this.head.yScale = 1.0F;
+            this.head.zScale = 1.0F;
+
+            // Offsets for stubby proportions so feet touch ground and head sits snug on torso
+            this.leftLeg.y = 4.8F;
+            this.leftLeg.x = -0.8F;
+            this.rightLeg.y = 4.8F;
+            this.rightLeg.x = 1.6F;
+
+            this.body.y = 1.6F;
+            this.body.x = 0.0F;
+            this.body.z = 1.5F;
+
+            this.leftArm.y = 1.6F;
+            this.leftArm.x = 2.4F;
+            this.rightArm.y = 1.8F;
+            this.rightArm.x = -1.8F;
+
+            this.head.y = 0.2F;
+            this.head.x = 0.5F;
+            this.head.z = 0.5F;
+        } else {
+            this.body.xScale = 1.0F;
+            this.body.yScale = 1.0F;
+            this.body.zScale = 1.0F;
+
+            this.leftArm.xScale = 1.0F;
+            this.leftArm.yScale = 1.0F;
+            this.leftArm.zScale = 1.0F;
+
+            this.rightArm.xScale = 1.0F;
+            this.rightArm.yScale = 1.0F;
+            this.rightArm.zScale = 1.0F;
+
+            this.leftLeg.xScale = 1.0F;
+            this.leftLeg.yScale = 1.0F;
+            this.leftLeg.zScale = 1.0F;
+
+            this.rightLeg.xScale = 1.0F;
+            this.rightLeg.yScale = 1.0F;
+            this.rightLeg.zScale = 1.0F;
+
+            this.head.xScale = 1.0F;
+            this.head.yScale = 1.0F;
+            this.head.zScale = 1.0F;
+
+            this.body.y = -4.0F;
+            this.body.x = 0.0F;
+            this.head.y = -6.0F;
+            this.head.x = 1.0F;
+            this.head.z = 0.0F;
+            this.leftArm.y = -4.0F;
+            this.leftArm.x = 3.0F;
+            this.rightArm.y = -3.0F;
+            this.rightArm.x = -2.0F;
+            this.leftLeg.y = 2.0F;
+            this.leftLeg.x = -1.0F;
+            this.rightLeg.y = 2.0F;
+            this.rightLeg.x = 2.0F;
+        }
+
         float radians = (float) Math.PI / 180.0F;
-        this.head.yRot = entity.getYRot() * radians;
-        this.head.xRot = entity.getXRot() * radians;
+        this.head.yRot = netHeadYaw * radians;
+        this.head.xRot = headPitch * radians;
         if (entity.isInWater()) {
             // A compact, exaggerated dog-paddle so the small model visibly swims like a player.
             float phase = entity.tickCount * 0.18F;
@@ -133,8 +226,9 @@ PartDefinition homunculus = partdefinition.addOrReplaceChild("homunculus", CubeL
             return;
         }
         this.body.xRot = 0.0F;
-        float phase = entity.walkAnimation.position(1.0F) * 0.6662F;
-        float swing = 1.4F * entity.walkAnimation.speed(1.0F);
+        float walkSpeed = entity.isBaby() ? 1.0F : 0.6662F;
+        float phase = limbSwing * walkSpeed;
+        float swing = 1.4F * limbSwingAmount;
         this.leftLeg.xRot = net.minecraft.util.Mth.cos(phase) * swing;
         this.rightLeg.xRot = net.minecraft.util.Mth.cos(phase + (float) Math.PI) * swing;
         this.leftArm.xRot = net.minecraft.util.Mth.cos(phase + (float) Math.PI) * swing * 0.7F;

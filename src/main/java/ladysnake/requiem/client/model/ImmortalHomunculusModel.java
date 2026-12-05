@@ -61,16 +61,21 @@ PartDefinition waist = partdefinition.addOrReplaceChild("waist", CubeListBuilder
         return LayerDefinition.create(meshdefinition, 64, 64);
     }
 
+    private int skinTint = 0xFFFFFFFF;
+
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay, int packedColor) {
-        this.root.render(poseStack, buffer, packedLight, packedOverlay, packedColor);
+        int color = net.minecraft.util.FastColor.ARGB32.multiply(packedColor, this.skinTint);
+        this.root.render(poseStack, buffer, packedLight, packedOverlay, color);
     }
 
     @Override
     public void setupAnim(ImmortalHomunculusEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+        int color = entity.getSkinColor();
+        this.skinTint = (color != 0) ? color : 0xFFFFFFFF;
         float radians = (float) Math.PI / 180.0F;
-        this.head.yRot = entity.getYRot() * radians;
-        this.head.xRot = entity.getXRot() * radians;
+        this.head.yRot = netHeadYaw * radians;
+        this.head.xRot = headPitch * radians;
         if (entity.isInWater()) {
             float phase = entity.tickCount * 0.18F;
             this.body.xRot = 1.1F;
@@ -81,8 +86,8 @@ PartDefinition waist = partdefinition.addOrReplaceChild("waist", CubeListBuilder
             return;
         }
         this.body.xRot = 0.0F;
-        float phase = entity.walkAnimation.position(1.0F) * 0.6662F;
-        float swing = 1.4F * entity.walkAnimation.speed(1.0F);
+        float phase = limbSwing * 0.6662F;
+        float swing = 1.4F * limbSwingAmount;
         this.leftLeg.xRot = net.minecraft.util.Mth.cos(phase) * swing;
         this.rightLeg.xRot = net.minecraft.util.Mth.cos(phase + (float) Math.PI) * swing;
         this.leftArm.xRot = net.minecraft.util.Mth.cos(phase + (float) Math.PI) * swing * 0.7F;

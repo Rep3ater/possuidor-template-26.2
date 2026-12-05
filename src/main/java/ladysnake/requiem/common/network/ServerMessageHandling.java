@@ -137,10 +137,64 @@ public final class ServerMessageHandling {
             RequiemNetworking.HomunculusBrainSavePayload.STREAM_CODEC,
             ServerMessageHandling::handleHomunculusBrainSave
         );
+        registrar.playToServer(
+            RequiemNetworking.GodFovTargetsPayload.TYPE,
+            RequiemNetworking.GodFovTargetsPayload.STREAM_CODEC,
+            ServerMessageHandling::handleGodFovTargets
+        );
+        registrar.playToServer(
+            RequiemNetworking.GodLungeRequestPayload.TYPE,
+            RequiemNetworking.GodLungeRequestPayload.STREAM_CODEC,
+            ServerMessageHandling::handleGodLungeRequest
+        );
+        registrar.playToServer(
+            RequiemNetworking.GodCutsceneInputPayload.TYPE,
+            RequiemNetworking.GodCutsceneInputPayload.STREAM_CODEC,
+            ServerMessageHandling::handleGodCutsceneInput
+        );
+        registrar.playToServer(
+            RequiemNetworking.GodPickupSeveredHeadPayload.TYPE,
+            RequiemNetworking.GodPickupSeveredHeadPayload.STREAM_CODEC,
+            ServerMessageHandling::handleGodPickupSeveredHead
+        );
+        registrar.playToServer(
+            RequiemNetworking.HauresDimensionComportSavePayload.TYPE,
+            RequiemNetworking.HauresDimensionComportSavePayload.STREAM_CODEC,
+            ServerMessageHandling::handleHauresDimensionComportSave
+        );
+        registrar.playToServer(
+            RequiemNetworking.AmonSimulationInputPayload.TYPE,
+            RequiemNetworking.AmonSimulationInputPayload.STREAM_CODEC,
+            (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player) {
+                    context.enqueueWork(() -> ladysnake.requiem.common.god.AmonFutureSimulation.handleInput(player, payload.pressed()));
+                }
+            }
+        );
 
         // Clientbound codecs are declared here, but actual client handlers are registered
         // in RegisterClientPayloadHandlersEvent to keep client-only classes off the server.
         if (FMLEnvironment.dist.isDedicatedServer()) registerClientboundPayloads(registrar);
+    }
+
+    private static void handleGodFovTargets(RequiemNetworking.GodFovTargetsPayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        context.enqueueWork(() -> ladysnake.requiem.common.god.GodAbilitySystem.acceptClientFovTargets(player, payload.targetEntityIds()));
+    }
+
+    private static void handleGodLungeRequest(RequiemNetworking.GodLungeRequestPayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        context.enqueueWork(() -> ladysnake.requiem.common.god.GodCutsceneManager.handleLungeRequest(player, payload.targetEntityId()));
+    }
+
+    private static void handleGodCutsceneInput(RequiemNetworking.GodCutsceneInputPayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        context.enqueueWork(() -> ladysnake.requiem.common.god.GodCutsceneManager.handleCutsceneInput(player, payload.actionType()));
+    }
+
+    private static void handleGodPickupSeveredHead(RequiemNetworking.GodPickupSeveredHeadPayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        context.enqueueWork(() -> ladysnake.requiem.common.god.GodSeveredHeadHelper.handlePickupRequest(player, payload.victimName(), payload.isMobHead()));
     }
 
     private static void handleConsumeResurrectionItem(RequiemCoreNetworking.ConsumeResurrectionItemPayload payload, IPayloadContext context) {
@@ -202,6 +256,19 @@ public final class ServerMessageHandling {
         registrar.playToClient(RequiemNetworking.ParmenidesStatePayload.TYPE, RequiemNetworking.ParmenidesStatePayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.OutOfBodyBodyPayload.TYPE, RequiemNetworking.OutOfBodyBodyPayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.ParmenidesPreviewDataPayload.TYPE, RequiemNetworking.ParmenidesPreviewDataPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.GodStatePayload.TYPE, RequiemNetworking.GodStatePayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.GodChatMessagePayload.TYPE, RequiemNetworking.GodChatMessagePayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.GodCutsceneStatePayload.TYPE, RequiemNetworking.GodCutsceneStatePayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.AmonProjectionPayload.TYPE, RequiemNetworking.AmonProjectionPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.AmonSimulationStatePayload.TYPE, RequiemNetworking.AmonSimulationStatePayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.GodDustTransitionPayload.TYPE, RequiemNetworking.GodDustTransitionPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.HauresDimensionGuiOpenPayload.TYPE, RequiemNetworking.HauresDimensionGuiOpenPayload.STREAM_CODEC, (payload, context) -> {});
+    }
+
+    private static void handleHauresDimensionComportSave(RequiemNetworking.HauresDimensionComportSavePayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        context.enqueueWork(() -> ladysnake.requiem.common.locki.HauresAbilitySystem.applyDimensionComportment(
+            player, ladysnake.requiem.common.locki.HauresDimensionConfig.fromNbt(payload.configTag()), payload.teleportToDimension()));
     }
 
 

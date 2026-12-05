@@ -17,7 +17,7 @@
  */
 package ladysnake.requiem.api.v1.event;
 
-import net.fabricmc.fabric.api.event.Event;
+import ladysnake.requiem.compat.fabric.api.event.Event;
 import net.minecraft.resources.ResourceLocation;
 
 import java.lang.reflect.Array;

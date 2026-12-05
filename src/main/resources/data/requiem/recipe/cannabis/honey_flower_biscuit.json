@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:wheat"
+    },
+    {
+      "item": "minecraft:honey_bottle"
+    },
+    {
+      "item": "requiem:dried_cannabis_flower"
+    }
+  ],
+  "result": {
+    "id": "requiem:honey_flower_biscuit",
+    "count": 1
+  }
+}

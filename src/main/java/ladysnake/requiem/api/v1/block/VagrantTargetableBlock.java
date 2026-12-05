@@ -18,7 +18,7 @@
 package ladysnake.requiem.api.v1.block;
 
 import ladysnake.requiem.api.v1.remnant.RemnantComponent;
-import net.fabricmc.fabric.api.lookup.v1.block.BlockApiLookup;
+import ladysnake.requiem.compat.fabric.api.lookup.v1.block.BlockApiLookup;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.resources.ResourceLocation;
 import org.apiguardian.api.API;

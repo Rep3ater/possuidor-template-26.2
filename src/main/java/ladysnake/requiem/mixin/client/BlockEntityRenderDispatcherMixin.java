@@ -19,6 +19,12 @@ public abstract class BlockEntityRenderDispatcherMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private <E extends BlockEntity> void requiem$hideGhostBlockEntity(
             E blockEntity, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, CallbackInfo ci) {
+        if (ladysnake.requiem.client.god.GodCutsceneClientState.isCutsceneActive()
+                && ladysnake.requiem.client.god.GodCutsceneClientState.isLocalPlayerParticipant()
+                && ladysnake.requiem.client.god.GodCutsceneClientState.stage().isInVoidDomain()) {
+            ci.cancel();
+            return;
+        }
         if (blockEntity != null && MarbasRealityDegradationState.shouldHideBlock(blockEntity.getBlockPos())) {
             ci.cancel();
         }

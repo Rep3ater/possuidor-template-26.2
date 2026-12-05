@@ -66,6 +66,10 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
 
     @Inject(method = "getRenderType", at = @At("HEAD"), cancellable = true)
     private void requiem$translucentSharedBody(T entity, boolean bodyVisible, boolean translucent, boolean glowing, CallbackInfoReturnable<RenderType> cir) {
+        M currentModel = ((LivingEntityRenderer<T, M>) (Object) this).getModel();
+        if (currentModel instanceof net.minecraft.client.model.HumanoidModel<?> humanoidModel) {
+            ladysnake.requiem.client.god.GodCutsceneRenderer.animateHumanoid(entity, humanoidModel, entity.tickCount);
+        }
         if (glowing) return;
         if (MarbasRealityDegradationState.isTranslucentGlitch(entity)) {
             cir.setReturnValue(RenderType.entityTranslucent(

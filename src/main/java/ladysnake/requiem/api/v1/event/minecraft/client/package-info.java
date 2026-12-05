@@ -1,5 +1,5 @@
 /**
- * Events fired by requiem on the {@link net.fabricmc.api.EnvType#CLIENT client}
+ * Events fired by requiem on the {@link ladysnake.requiem.compat.fabric.loader.api.EnvType#CLIENT client}
  */
 @FieldsAreNonnullByDefault
 @MethodsReturnNonnullByDefault

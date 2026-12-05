@@ -25,14 +25,90 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.util.Mth;
 
+import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.biome.Biome;
+import javax.annotation.Nullable;
+
 /** Suffering-transmuted homunculus: immune to ordinary survival damage, but removable with /kill. */
-public class ImmortalHomunculusEntity extends PathfinderMob {
+public class ImmortalHomunculusEntity extends PathfinderMob implements HomunculusColorHolder {
+    public static final EntityDataAccessor<Integer> DATA_SKIN_COLOR =
+        SynchedEntityData.defineId(ImmortalHomunculusEntity.class, EntityDataSerializers.INT);
+    public static final EntityDataAccessor<String> DATA_SKIN_TONE =
+        SynchedEntityData.defineId(ImmortalHomunculusEntity.class, EntityDataSerializers.STRING);
+
     private static final String STUN_UNTIL = "requiem:homunculus_stun_until";
     private static final String STUN_BASE_YAW = "requiem:immortal_stun_base_yaw";
     private static final String CHASE_SOUND_LEVEL = "requiem:immortal_chase_sound_level";
 
     public ImmortalHomunculusEntity(EntityType<? extends ImmortalHomunculusEntity> type, Level level) {
         super(type, level);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_SKIN_COLOR, 0);
+        builder.define(DATA_SKIN_TONE, "");
+    }
+
+    @Override
+    public int getSkinColor() {
+        return this.entityData.get(DATA_SKIN_COLOR);
+    }
+
+    @Override
+    public void setSkinColor(int color) {
+        this.entityData.set(DATA_SKIN_COLOR, color);
+    }
+
+    @Override
+    public String getSkinToneName() {
+        return this.entityData.get(DATA_SKIN_TONE);
+    }
+
+    @Override
+    public void setSkinToneName(String name) {
+        this.entityData.set(DATA_SKIN_TONE, name == null ? "" : name);
+    }
+
+    @Override
+    public void initializeSkinTone(Holder<Biome> biome) {
+        HomunculusSkinToneGenerator.GeneratedSkinTone tone =
+            HomunculusSkinToneGenerator.generateForBiome(biome, this.random);
+        this.setSkinColor(tone.color());
+        this.setSkinToneName(tone.name());
+    }
+
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
+        this.initializeSkinTone(level.getBiome(this.blockPosition()));
+        return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("SkinColor", this.getSkinColor());
+        tag.putString("SkinTone", this.getSkinToneName());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("SkinColor")) {
+            this.setSkinColor(tag.getInt("SkinColor"));
+        }
+        if (tag.contains("SkinTone")) {
+            this.setSkinToneName(tag.getString("SkinTone"));
+        }
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -83,7 +159,12 @@ public class ImmortalHomunculusEntity extends PathfinderMob {
     public void tick() {
         // Reassert this for saved entities created before the immortality flag was added.
         // The /kill command removes the entity directly; it does not rely on damage.
-        if (!this.level().isClientSide()) this.setInvulnerable(true);
+        if (!this.level().isClientSide()) {
+            this.setInvulnerable(true);
+            if (this.getSkinColor() == 0) {
+                this.initializeSkinTone(this.level().getBiome(this.blockPosition()));
+            }
+        }
         super.tick();
         if (this.level().isClientSide() || !(this.level() instanceof ServerLevel serverLevel)) return;
 

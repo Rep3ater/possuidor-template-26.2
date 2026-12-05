@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "requiem:dried_cannabis_flower"
+    },
+    {
+      "item": "requiem:mate_gourd"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "id": "requiem:marbas_infusion",
+    "count": 1
+  }
+}

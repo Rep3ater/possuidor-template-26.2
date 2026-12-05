@@ -18,7 +18,7 @@
 package ladysnake.requiem.api.v1.entity.movement;
 
 import ladysnake.requiem.api.v1.entity.MovementAlterer;
-import net.fabricmc.fabric.api.util.TriState;
+import ladysnake.requiem.compat.fabric.api.util.TriState;
 
 public enum SwimMode {
     /**

@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#requiem:has_wild_cannabis",
+  "features": "requiem:wild_cannabis",
+  "step": "vegetal_decoration"
+}

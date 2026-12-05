@@ -61,6 +61,16 @@ public final class RequiemBlocks {
         "suffering_head",
         BlockBehaviour.Properties.ofFullCopy(Blocks.BLACKSTONE).noOcclusion()
     );
+    public static final CannabisCropBlock CANNABIS = makeWithoutItem(
+        CannabisCropBlock::new,
+        "cannabis",
+        BlockBehaviour.Properties.ofFullCopy(Blocks.WHEAT).noLootTable()
+    );
+    public static final WildCannabisBlock WILD_CANNABIS = makeWithoutItem(
+        WildCannabisBlock::new,
+        "wild_cannabis",
+        BlockBehaviour.Properties.ofFullCopy(Blocks.FERN).offsetType(BlockBehaviour.OffsetType.XZ).noLootTable()
+    );
     public static final Block CONSTRUCT_HEART = make(
         ladysnake.requiem.common.construct.block.ConstructHeartBlock::new,
         "construct_heart",

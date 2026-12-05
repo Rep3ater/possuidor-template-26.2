@@ -35,7 +35,7 @@
 package ladysnake.requiem.core.data;
 
 import ladysnake.requiem.api.v1.util.SubDataManager;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import ladysnake.requiem.compat.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.server.packs.PackType;
 
 public class ServerSubDataManagerHelper extends CommonSubDataManagerHelper {

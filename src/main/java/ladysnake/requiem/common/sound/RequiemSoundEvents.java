@@ -63,11 +63,22 @@ public final class RequiemSoundEvents {
     public static final SoundEvent ENTITY_SOUL_TELEPORT = SoundEvent.createVariableRangeEvent(Requiem.id("entity.soul.teleport"));
     public static final SoundEvent ENTITY_SOUL_DISINTEGRATES = SoundEvent.createVariableRangeEvent(Requiem.id("entity.soul.disintegrate"));
     public static final SoundEvent ENTITY_OBELISK_SOUL_DISINTEGRATES = SoundEvent.createVariableRangeEvent(Requiem.id("entity.obelisk_soul.disintegrate"));
+    public static final SoundEvent BUZZ_REGGAE = SoundEvent.createVariableRangeEvent(Requiem.id("music.buzz_reggae"));
     public static final SoundEvent ITEM_OPUS_USE = SoundEvent.createVariableRangeEvent(Requiem.id("item.opus.use"));
     public static final SoundEvent ITEM_EMPTY_VESSEL_USE = SoundEvent.createVariableRangeEvent(Requiem.id("item.empty_vessel.use"));
     public static final SoundEvent ITEM_FILLED_VESSEL_USE = SoundEvent.createVariableRangeEvent(Requiem.id("item.filled_vessel.use"));
     public static final SoundEvent[] ANIMALESE_LETTERS = new SoundEvent[26];
     public static final SoundEvent ANIMALESE_GENERAL = SoundEvent.createVariableRangeEvent(Requiem.id("speech.animalese.general"));
+
+    // Custom non-vanilla God Cutscene cinematic sounds
+    public static final SoundEvent GOD_DOMAIN_BRAAM = SoundEvent.createVariableRangeEvent(Requiem.id("god.domain_braam"));
+    public static final SoundEvent GOD_DESERT_WIND = SoundEvent.createVariableRangeEvent(Requiem.id("god.desert_wind"));
+    public static final SoundEvent GOD_BLADE_DECAPITATE = SoundEvent.createVariableRangeEvent(Requiem.id("god.blade_decapitate"));
+    public static final SoundEvent GOD_SKULL_CRUSH = SoundEvent.createVariableRangeEvent(Requiem.id("god.skull_crush"));
+    public static final SoundEvent GOD_ARTERIAL_SPRAY = SoundEvent.createVariableRangeEvent(Requiem.id("god.arterial_spray"));
+    public static final SoundEvent GOD_BODY_DETONATE = SoundEvent.createVariableRangeEvent(Requiem.id("god.body_detonate"));
+    public static final SoundEvent GOD_SLOWMO_HEARTBEAT = SoundEvent.createVariableRangeEvent(Requiem.id("god.slowmo_heartbeat"));
+    public static final SoundEvent GOD_CLIMAX_TINNITUS = SoundEvent.createVariableRangeEvent(Requiem.id("god.climax_tinnitus"));
 
     static {
         for (int i = 0; i < 26; i++) {
@@ -102,6 +113,7 @@ public final class RequiemSoundEvents {
         helper.register(Requiem.id("entity.soul.disintegrate"), ENTITY_SOUL_DISINTEGRATES);
         helper.register(Requiem.id("entity.obelisk_soul.disintegrate"), ENTITY_OBELISK_SOUL_DISINTEGRATES);
         helper.register(Requiem.id("item.opus.use"), ITEM_OPUS_USE);
+        helper.register(Requiem.id("music.buzz_reggae"), BUZZ_REGGAE);
         helper.register(Requiem.id("item.empty_vessel.use"), ITEM_EMPTY_VESSEL_USE);
         helper.register(Requiem.id("item.filled_vessel.use"), ITEM_FILLED_VESSEL_USE);
         for (int i = 0; i < 26; i++) {
@@ -109,6 +121,14 @@ public final class RequiemSoundEvents {
             helper.register(Requiem.id("speech.animalese." + c), ANIMALESE_LETTERS[i]);
         }
         helper.register(Requiem.id("speech.animalese.general"), ANIMALESE_GENERAL);
+        helper.register(Requiem.id("god.domain_braam"), GOD_DOMAIN_BRAAM);
+        helper.register(Requiem.id("god.desert_wind"), GOD_DESERT_WIND);
+        helper.register(Requiem.id("god.blade_decapitate"), GOD_BLADE_DECAPITATE);
+        helper.register(Requiem.id("god.skull_crush"), GOD_SKULL_CRUSH);
+        helper.register(Requiem.id("god.arterial_spray"), GOD_ARTERIAL_SPRAY);
+        helper.register(Requiem.id("god.body_detonate"), GOD_BODY_DETONATE);
+        helper.register(Requiem.id("god.slowmo_heartbeat"), GOD_SLOWMO_HEARTBEAT);
+        helper.register(Requiem.id("god.climax_tinnitus"), GOD_CLIMAX_TINNITUS);
     }
 
     public static void init() {

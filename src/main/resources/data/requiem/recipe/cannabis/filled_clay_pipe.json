@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "requiem:clay_pipe"
+    },
+    {
+      "item": "requiem:dried_cannabis_flower"
+    }
+  ],
+  "result": {
+    "id": "requiem:filled_clay_pipe",
+    "count": 1
+  }
+}

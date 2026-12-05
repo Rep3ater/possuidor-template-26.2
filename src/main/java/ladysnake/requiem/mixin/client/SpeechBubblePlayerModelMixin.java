@@ -19,11 +19,12 @@ public abstract class SpeechBubblePlayerModelMixin<T extends LivingEntity> {
     private void requiem$animateSpeech(T entity, float limbSwing, float limbSwingAmount,
                                        float ageInTicks, float netHeadYaw, float headPitch,
                                        CallbackInfo ci) {
+        PlayerModel<?> model = (PlayerModel<?>) (Object) this;
+        ladysnake.requiem.client.god.GodCutsceneRenderer.animateHumanoid(entity, model, ageInTicks);
+
         if (!(entity instanceof Player player) || !SpeechBubbleClientState.isGesturing(player.getId())) {
             return;
         }
-
-        PlayerModel<?> model = (PlayerModel<?>) (Object) this;
         float phase = ageInTicks * 0.72F;
         model.rightArm.xRot = -1.05F + Mth.sin(phase) * 0.42F;
         model.rightArm.yRot = -0.48F + Mth.cos(phase * 0.83F) * 0.48F;

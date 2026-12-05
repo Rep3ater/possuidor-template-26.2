@@ -19,7 +19,7 @@ package ladysnake.requiem.api.v1.entity;
 
 import ladysnake.requiem.api.v1.entity.movement.SwimMode;
 import ladysnake.requiem.api.v1.entity.movement.WalkMode;
-import net.fabricmc.fabric.api.util.TriState;
+import ladysnake.requiem.compat.fabric.api.util.TriState;
 import net.minecraft.world.entity.Entity;
 
 public interface MovementConfig {

@@ -21,6 +21,12 @@ public abstract class RenderSectionMixin {
 
     @Inject(method = "getCompiled", at = @At("HEAD"), cancellable = true)
     private void requiem$glitchCompiledSection(CallbackInfoReturnable<SectionRenderDispatcher.CompiledSection> cir) {
+        if (ladysnake.requiem.client.god.GodCutsceneClientState.isCutsceneActive()
+                && ladysnake.requiem.client.god.GodCutsceneClientState.isLocalPlayerParticipant()
+                && ladysnake.requiem.client.god.GodCutsceneClientState.stage().isInVoidDomain()) {
+            cir.setReturnValue(SectionRenderDispatcher.CompiledSection.EMPTY);
+            return;
+        }
         if (MarbasRealityDegradationState.shouldHideSection(this.getOrigin())) {
             cir.setReturnValue(SectionRenderDispatcher.CompiledSection.EMPTY);
         }

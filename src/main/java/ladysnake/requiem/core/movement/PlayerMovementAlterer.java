@@ -50,7 +50,7 @@ import ladysnake.requiem.core.RequiemCore;
 import ladysnake.requiem.core.RequiemCoreNetworking;
 import ladysnake.requiem.core.mixin.access.EntityAccessor;
 import ladysnake.requiem.core.tag.RequiemCoreTags;
-import net.fabricmc.fabric.api.util.TriState;
+import ladysnake.requiem.compat.fabric.api.util.TriState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
