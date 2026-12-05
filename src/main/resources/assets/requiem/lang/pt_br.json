@@ -190,5 +190,15 @@
   "message.requiem.smoke_wraith.appeared": "Uma figura emerge da fumaça.",
   "item.requiem.cannabis.wraith": "Espectros de Fumaça podem aparecer após %2$s segundos com %1$s níveis ativos de brisa.",
   "message.requiem.smoke_wraith.warning": "A fumaça está começando a se mover sozinha.",
-  "item.requiem.cannabis.seasoned": "Com cannabis. A brisa começa após %s segundos."
+  "item.requiem.cannabis.seasoned": "Com cannabis. A brisa começa após %s segundos.",
+  "requiem.amon_past.selected": "Passado selecionado. Pressione %s para abrir a linha do tempo.",
+  "requiem.amon_past.title": "Passado",
+  "requiem.amon_past.apply": "Rebobinar",
+  "requiem.amon_past.orbit_short": "Arraste com o botão direito para girar",
+  "requiem.amon_past.applying": "Rebobinando o tempo…",
+  "requiem.amon_past.cancelling": "Voltando ao presente…",
+  "requiem.amon_past.now": "Presente",
+  "requiem.amon_past.ago": "Há %s",
+  "requiem.amon_past.death_button": "Reverter morte",
+  "requiem.amon_past.other_dimension": "O passado está em outra dimensão"
 }

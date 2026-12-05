@@ -56,6 +56,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -213,6 +214,88 @@ public final class RequiemNetworking {
             AmonSimulationInputPayload::new
         );
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public enum AmonPastAction { SEEK, APPLY, CANCEL, OPEN_FROM_DEATH }
+
+    public record AmonPastInputPayload(int sessionId, int ticks, AmonPastAction action) implements CustomPacketPayload {
+        public static final Type<AmonPastInputPayload> TYPE = new Type<>(Requiem.id("amon_past_input"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonPastInputPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, AmonPastInputPayload::sessionId,
+            ByteBufCodecs.VAR_INT, AmonPastInputPayload::ticks,
+            ByteBufCodecs.idMapper(id -> switch (id) {
+                case 1 -> AmonPastAction.APPLY;
+                case 2 -> AmonPastAction.CANCEL;
+                case 3 -> AmonPastAction.OPEN_FROM_DEATH;
+                default -> AmonPastAction.SEEK;
+            }, AmonPastAction::ordinal), AmonPastInputPayload::action, AmonPastInputPayload::new);
+
+        @Override public Type<AmonPastInputPayload> type() { return TYPE; }
+    }
+
+    public record AmonPastTimelinePayload(int sessionId, int maxTicks, int cursorTicks, boolean open)
+            implements CustomPacketPayload {
+        public static final Type<AmonPastTimelinePayload> TYPE = new Type<>(Requiem.id("amon_past_timeline"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonPastTimelinePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, AmonPastTimelinePayload::sessionId,
+            ByteBufCodecs.VAR_INT, AmonPastTimelinePayload::maxTicks,
+            ByteBufCodecs.VAR_INT, AmonPastTimelinePayload::cursorTicks,
+            ByteBufCodecs.BOOL, AmonPastTimelinePayload::open, AmonPastTimelinePayload::new);
+
+        @Override public Type<AmonPastTimelinePayload> type() { return TYPE; }
+    }
+
+    public record AmonPastVisualPayload(int entityId, boolean active) implements CustomPacketPayload {
+        public static final Type<AmonPastVisualPayload> TYPE = new Type<>(Requiem.id("amon_past_visual"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonPastVisualPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, AmonPastVisualPayload::entityId,
+            ByteBufCodecs.BOOL, AmonPastVisualPayload::active, AmonPastVisualPayload::new);
+
+        @Override public Type<AmonPastVisualPayload> type() { return TYPE; }
+    }
+
+    public record AmonPastPlayerTrace(int entityId, Vec3 position, float yaw, boolean alive) {
+        private static final StreamCodec<RegistryFriendlyByteBuf, Vec3> POSITION =
+            StreamCodec.of(RegistryFriendlyByteBuf::writeVec3, RegistryFriendlyByteBuf::readVec3);
+        private static final StreamCodec<RegistryFriendlyByteBuf, AmonPastPlayerTrace> CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, AmonPastPlayerTrace::entityId, POSITION, AmonPastPlayerTrace::position,
+            ByteBufCodecs.FLOAT, AmonPastPlayerTrace::yaw, ByteBufCodecs.BOOL, AmonPastPlayerTrace::alive,
+            AmonPastPlayerTrace::new);
+    }
+
+    public record AmonPastTracesPayload(int sessionId, List<AmonPastPlayerTrace> players) implements CustomPacketPayload {
+        public static final int LIMIT = 32;
+        public static final Type<AmonPastTracesPayload> TYPE = new Type<>(Requiem.id("amon_past_traces"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonPastTracesPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, AmonPastTracesPayload::sessionId,
+            AmonPastPlayerTrace.CODEC.apply(ByteBufCodecs.list(LIMIT)), AmonPastTracesPayload::players,
+            AmonPastTracesPayload::new);
+
+        @Override public Type<AmonPastTracesPayload> type() { return TYPE; }
+    }
+
+    public record AmonPastPlaybackPayload(boolean active) implements CustomPacketPayload {
+        public static final Type<AmonPastPlaybackPayload> TYPE = new Type<>(Requiem.id("amon_past_playback"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonPastPlaybackPayload> STREAM_CODEC =
+            StreamCodec.composite(ByteBufCodecs.BOOL, AmonPastPlaybackPayload::active, AmonPastPlaybackPayload::new);
+
+        @Override public Type<AmonPastPlaybackPayload> type() { return TYPE; }
+    }
+
+    public record AmonPastAccessPayload(boolean allowed) implements CustomPacketPayload {
+        public static final Type<AmonPastAccessPayload> TYPE = new Type<>(Requiem.id("amon_past_access"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonPastAccessPayload> STREAM_CODEC =
+            StreamCodec.composite(ByteBufCodecs.BOOL, AmonPastAccessPayload::allowed, AmonPastAccessPayload::new);
+
+        @Override public Type<AmonPastAccessPayload> type() { return TYPE; }
+    }
+
+    public record AmonPastRevivePayload() implements CustomPacketPayload {
+        public static final Type<AmonPastRevivePayload> TYPE = new Type<>(Requiem.id("amon_past_revive"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, AmonPastRevivePayload> STREAM_CODEC =
+            StreamCodec.unit(new AmonPastRevivePayload());
+
+        @Override public Type<AmonPastRevivePayload> type() { return TYPE; }
     }
 
     public enum AmonVisualMode { NONE, FUTURE, PRESENT }

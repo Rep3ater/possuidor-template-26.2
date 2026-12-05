@@ -27,6 +27,10 @@ public final class AmonFutureSimulationClient {
 
     private AmonFutureSimulationClient() { }
 
+    public static boolean isPresentMode() {
+        return mode == AmonVisualMode.PRESENT;
+    }
+
     public static void accept(RequiemNetworking.AmonSimulationStatePayload payload) {
         if (mode == payload.mode()) return;
         AmonVisualMode previous = mode;

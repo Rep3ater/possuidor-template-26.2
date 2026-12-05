@@ -6,6 +6,13 @@
   "mixins": [
     "access.EndermanEntityAccessor",
     "access.ShulkerEntityAccessor",
+    "AmonFrozenEntityMixin",
+    "AmonPastChunkMapAccessor",
+    "AmonPastChunkMixin",
+    "AmonPastLivingAccessor",
+    "AmonPastPacketMixin",
+    "AmonPastPlayerMixin",
+    "AmonPastServerMixin",
     "AmonSimulationAdvancementsMixin",
     "AmonSimulationCommandsMixin",
     "AmonSimulationDimensionMixin",

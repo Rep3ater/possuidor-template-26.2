@@ -120,6 +120,7 @@ public final class RequiemClient {
         modEventBus.addListener(RequiemClient::onRegisterRenderers);
         modEventBus.addListener(RequiemClient::onRegisterLayerDefinitions);
         modEventBus.addListener(RequiemClient::onRegisterKeyMappings);
+        modEventBus.addListener(ladysnake.requiem.client.god.AmonPastClient::addLayers);
         modEventBus.addListener(RequiemClient::onRegisterParticleProviders);
         modEventBus.addListener(RequiemClient::onRegisterItemColors);
         modEventBus.addListener(ladysnake.requiem.client.marbas.CannabisVisionEffect::registerReloadListener);
@@ -136,6 +137,9 @@ public final class RequiemClient {
         NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodClientState::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.AmonProjectionRenderer::render);
         NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.AmonFutureSimulationClient::renderWorld);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.AmonPastClient::renderFusion);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.AmonPastClient::widenFov);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.AmonPastClient::addDeathButton);
         NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodClientState::onClientChat);
         NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodBlessedGroundRenderer::render);
         NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.god.GodCutsceneClientState::onMouseButtonPre);
@@ -270,6 +274,10 @@ public final class RequiemClient {
     }
 
     public static void onRenderGuiPre(RenderGuiEvent.Pre event) {
+        if (ladysnake.requiem.client.god.AmonPastClient.isTimelineOpen()) {
+            event.setCanceled(true);
+            return;
+        }
         ladysnake.requiem.client.marbas.CannabisVisionEffect.render(event);
         if (ladysnake.requiem.client.marbas.MarbasRealityDegradationState.getImpactFrameTicks() > 0) {
             ladysnake.requiem.client.marbas.MarbasRealityDegradationState.renderImpactFrame(event.getGuiGraphics());
@@ -402,6 +410,7 @@ public final class RequiemClient {
         parmenidesPreviewRequestedChunkZ = Integer.MIN_VALUE;
         parmenidesPreviewDimension = -1;
         amonFutureAltDown = false;
+        ladysnake.requiem.client.god.AmonPastClient.clear();
         ladysnake.requiem.client.god.AmonFutureSimulationClient.clear();
         ParmenidesClientState.clearPreview();
         activePostEffect = null;
@@ -420,6 +429,7 @@ public final class RequiemClient {
         ladysnake.requiem.client.god.GodDustTransitionRenderer.tick();
         Minecraft mc = Minecraft.getInstance();
         ladysnake.requiem.client.god.AmonFutureSimulationClient.tick(mc);
+        ladysnake.requiem.client.god.AmonPastClient.tick(mc);
         ladysnake.requiem.client.marbas.BuzzMusic.tick(mc);
         // Scoreboard tags are server-authoritative and are not guaranteed to exist on the client.
         // Send the edge for any local player; the server validates the Amon tag and selected mode.

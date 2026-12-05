@@ -172,6 +172,13 @@ public final class ServerMessageHandling {
             }
         );
 
+        registrar.playToServer(RequiemNetworking.AmonPastInputPayload.TYPE, RequiemNetworking.AmonPastInputPayload.STREAM_CODEC,
+            (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player) {
+                    context.enqueueWork(() -> ladysnake.requiem.common.god.AmonPastRewind.handleInput(player, payload));
+                }
+            });
+
         // Clientbound codecs are declared here, but actual client handlers are registered
         // in RegisterClientPayloadHandlersEvent to keep client-only classes off the server.
         if (FMLEnvironment.dist.isDedicatedServer()) registerClientboundPayloads(registrar);
@@ -261,6 +268,13 @@ public final class ServerMessageHandling {
         registrar.playToClient(RequiemNetworking.GodCutsceneStatePayload.TYPE, RequiemNetworking.GodCutsceneStatePayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.AmonProjectionPayload.TYPE, RequiemNetworking.AmonProjectionPayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.AmonSimulationStatePayload.TYPE, RequiemNetworking.AmonSimulationStatePayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.AmonPastTimelinePayload.TYPE, RequiemNetworking.AmonPastTimelinePayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.AmonPastVisualPayload.TYPE, RequiemNetworking.AmonPastVisualPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.AmonPastTracesPayload.TYPE, RequiemNetworking.AmonPastTracesPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.AmonPastPlaybackPayload.TYPE, RequiemNetworking.AmonPastPlaybackPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.AmonPastAccessPayload.TYPE, RequiemNetworking.AmonPastAccessPayload.STREAM_CODEC,
+            (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.AmonPastRevivePayload.TYPE, RequiemNetworking.AmonPastRevivePayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.GodDustTransitionPayload.TYPE, RequiemNetworking.GodDustTransitionPayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.HauresDimensionGuiOpenPayload.TYPE, RequiemNetworking.HauresDimensionGuiOpenPayload.STREAM_CODEC, (payload, context) -> {});
     }

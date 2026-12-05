@@ -312,5 +312,15 @@
   "message.requiem.smoke_wraith.appeared": "A shape steps out of the smoke.",
   "item.requiem.cannabis.wraith": "Smoke Wraiths can appear after %1$s active Buzz levels for %2$s seconds.",
   "message.requiem.smoke_wraith.warning": "The smoke is starting to move on its own.",
-  "item.requiem.cannabis.seasoned": "Cannabis-infused. Buzz starts after %s seconds."
+  "item.requiem.cannabis.seasoned": "Cannabis-infused. Buzz starts after %s seconds.",
+  "requiem.amon_past.selected": "Past selected. Press %s to open the timeline.",
+  "requiem.amon_past.title": "Past",
+  "requiem.amon_past.apply": "Rewind",
+  "requiem.amon_past.orbit_short": "Right-drag to orbit",
+  "requiem.amon_past.applying": "Rewinding time…",
+  "requiem.amon_past.cancelling": "Returning to the present…",
+  "requiem.amon_past.now": "Present",
+  "requiem.amon_past.ago": "%s ago",
+  "requiem.amon_past.death_button": "Rewind death",
+  "requiem.amon_past.other_dimension": "Past is in another dimension"
 }

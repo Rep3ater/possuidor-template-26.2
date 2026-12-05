@@ -28,6 +28,9 @@ public abstract class CameraMixin {
     @Shadow
     public abstract Vec3 getPosition();
 
+    @Shadow
+    protected abstract void setRotation(float yaw, float pitch, float roll);
+
     @Inject(method = "setup", at = @At("TAIL"))
     private void requiem$marbasFallingCamera(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
         if (ladysnake.requiem.client.god.GodCutsceneClientState.isCutsceneActive()
@@ -38,6 +41,12 @@ public abstract class CameraMixin {
                 this.setPosition(cutscenePos.x, cutscenePos.y, cutscenePos.z);
                 return;
             }
+        }
+        var past = ladysnake.requiem.client.god.AmonPastClient.camera(entity, partialTick);
+        if (past != null) {
+            this.setPosition(past.position().x, past.position().y, past.position().z);
+            this.setRotation(past.yaw(), past.pitch(), 0);
+            return;
         }
         if (entity instanceof Player player && player == Minecraft.getInstance().player) {
             float drop = MarbasRealityDegradationState.getCameraFallOffset(partialTick);

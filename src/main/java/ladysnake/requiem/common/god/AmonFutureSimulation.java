@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -19,15 +20,22 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -39,9 +47,15 @@ public final class AmonFutureSimulation {
     private static final String BODY_PREFIX = "requiem:amon_future_body:";
     private static final int RADIUS = 16;
     private static final int SECTOR_SIZE = 256;
-    private static final int SECTOR_COUNT = 90_000;
+    private static final int SECTOR_BASE = 128;
+    private static final int SECTOR_COUNT = 256;
     private static final int MAX_SECTOR_CANDIDATES = 32;
+    private static final int SECTOR_TICKET_RADIUS = 2;
+    private static final int SECTOR_TICKET_TTL_TICKS = 20 * 60;
+    private static final TicketType<ChunkPos> SECTOR_TICKET = TicketType.create(
+        "amon_sector", Comparator.comparingLong(ChunkPos::toLong), SECTOR_TICKET_TTL_TICKS);
     private static final Set<Integer> ACTIVE_SECTORS = new HashSet<>();
+    private static final Map<ResourceKey<Level>, Set<Integer>> BLOCKED_SECTORS = new HashMap<>();
 
     private AmonFutureSimulation() { }
 
@@ -55,6 +69,11 @@ public final class AmonFutureSimulation {
 
     /** ALT press starts the isolated sector; release restores the snapshot and discards it. */
     public static void handleInput(ServerPlayer player, boolean pressed) {
+        if (AmonPastRewind.isScrubbing(player.serverLevel().getServer())) return;
+        if (!isProtected(player) && AmonTemporalModes.getMode(player) == AmonTemporalModes.Mode.PAST) {
+            if (pressed) AmonPastRewind.open(player);
+            return;
+        }
         if (AmonTemporalModes.getMode(player) == AmonTemporalModes.Mode.PRESENT
                 || AmonPresentConstruction.isProtected(player)) {
             AmonPresentConstruction.handleInput(player, pressed);
@@ -77,7 +96,7 @@ public final class AmonFutureSimulation {
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("No free Future Simulation sector is available."), true);
             return;
         }
-        BlockPos center = new BlockPos(sector * SECTOR_SIZE + 64, centerY, 0);
+        BlockPos center = sectorCenter(sector, centerY);
         int offsetX = center.getX() - origin.getX();
         int offsetY = center.getY() - origin.getY();
         int offsetZ = center.getZ() - origin.getZ();
@@ -125,16 +144,16 @@ public final class AmonFutureSimulation {
     }
 
     static void copyRegion(ServerLevel level, BlockPos origin, int offsetX, int offsetY, int offsetZ) {
-        for (int dx = -RADIUS; dx <= RADIUS; dx++) {
-            for (int dy = -RADIUS; dy <= RADIUS; dy++) {
-                int y = origin.getY() + dy;
-                if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) continue;
-                for (int dz = -RADIUS; dz <= RADIUS; dz++) {
-                    BlockPos from = origin.offset(dx, dy, dz);
-                    BlockPos to = from.offset(offsetX, offsetY, offsetZ);
-                    BlockState state = level.getBlockState(from);
-                    level.setBlock(to, state, net.minecraft.world.level.block.Block.UPDATE_CLIENTS
-                        | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
+        BlockPos.MutableBlockPos to = new BlockPos.MutableBlockPos();
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        forEachNonAirBlock(level,
+            origin.getX() - RADIUS, origin.getX() + RADIUS,
+            origin.getY() - RADIUS, origin.getY() + RADIUS,
+            origin.getZ() - RADIUS, origin.getZ() + RADIUS,
+            (from, state) -> {
+                to.set(from.getX() + offsetX, from.getY() + offsetY, from.getZ() + offsetZ);
+                level.setBlock(to, state, flags);
+                if (state.hasBlockEntity()) {
                     BlockEntity source = level.getBlockEntity(from);
                     BlockEntity copy = level.getBlockEntity(to);
                     if (source != null && copy != null) {
@@ -146,8 +165,8 @@ public final class AmonFutureSimulation {
                         copy.setChanged();
                     }
                 }
-            }
-        }
+                return true;
+            });
     }
 
     static void copyEntities(ServerLevel level, BlockPos origin, int offsetX, int offsetY, int offsetZ) {
@@ -175,19 +194,44 @@ public final class AmonFutureSimulation {
             || entity instanceof ItemEntity || entity instanceof PrimedTnt || entity instanceof FallingBlockEntity;
     }
 
-    static int reserveSector(ServerLevel level, UUID uuid, BlockPos origin, int centerY) {
-        int start = Math.floorMod(uuid.hashCode(), SECTOR_COUNT);
+    static BlockPos sectorCenter(int sector, int centerY) {
+        return new BlockPos((SECTOR_BASE + sector) * SECTOR_SIZE + 64, centerY, 0);
+    }
+
+    /** Asynchronously warms the player's preferred simulation sector while Present/Future mode is selected. */
+    public static void prewarmSector(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        BlockPos origin = player.blockPosition();
+        Set<Integer> blocked = BLOCKED_SECTORS.get(level.dimension());
+        int start = Math.floorMod(player.getUUID().hashCode(), SECTOR_COUNT);
         for (int i = 0; i < MAX_SECTOR_CANDIDATES; i++) {
             int sector = (start + i) % SECTOR_COUNT;
-            if (!ACTIVE_SECTORS.contains(sector)) {
-                BlockPos center = new BlockPos(sector * SECTOR_SIZE + 64, centerY, 0);
-                if (Math.abs(center.getX() - origin.getX()) <= RADIUS * 2
-                        && Math.abs(center.getZ() - origin.getZ()) <= RADIUS * 2) continue;
-                if (isEmptySector(level, center)) {
-                    ACTIVE_SECTORS.add(sector);
-                    return sector;
-                }
+            if (ACTIVE_SECTORS.contains(sector) || (blocked != null && blocked.contains(sector))) continue;
+            BlockPos center = sectorCenter(sector, 0);
+            if (Math.abs(center.getX() - origin.getX()) <= RADIUS * 2
+                    && Math.abs(center.getZ() - origin.getZ()) <= RADIUS * 2) continue;
+            ChunkPos chunkPos = new ChunkPos(center);
+            level.getChunkSource().addRegionTicket(SECTOR_TICKET, chunkPos, SECTOR_TICKET_RADIUS, chunkPos);
+            return;
+        }
+    }
+
+    static int reserveSector(ServerLevel level, UUID uuid, BlockPos origin, int centerY) {
+        int start = Math.floorMod(uuid.hashCode(), SECTOR_COUNT);
+        Set<Integer> blocked = BLOCKED_SECTORS.computeIfAbsent(level.dimension(), ignored -> new HashSet<>());
+        for (int i = 0; i < MAX_SECTOR_CANDIDATES; i++) {
+            int sector = (start + i) % SECTOR_COUNT;
+            if (ACTIVE_SECTORS.contains(sector) || blocked.contains(sector)) continue;
+            BlockPos center = sectorCenter(sector, centerY);
+            if (Math.abs(center.getX() - origin.getX()) <= RADIUS * 2
+                    && Math.abs(center.getZ() - origin.getZ()) <= RADIUS * 2) continue;
+            if (isEmptySector(level, center)) {
+                ChunkPos chunkPos = new ChunkPos(center);
+                level.getChunkSource().addRegionTicket(SECTOR_TICKET, chunkPos, SECTOR_TICKET_RADIUS, chunkPos);
+                ACTIVE_SECTORS.add(sector);
+                return sector;
             }
+            blocked.add(sector);
         }
         return -1;
     }
@@ -196,42 +240,91 @@ public final class AmonFutureSimulation {
         ACTIVE_SECTORS.remove(sector);
     }
 
-    private static boolean isEmptySector(ServerLevel level, BlockPos center) {
-        AABB bounds = new AABB(center).inflate(RADIUS + 1);
-        if (!level.getEntitiesOfClass(Entity.class, bounds, entity -> true).isEmpty()) return false;
-        for (int dx = -RADIUS - 1; dx <= RADIUS + 1; dx++) {
-            for (int dy = -RADIUS - 1; dy <= RADIUS + 1; dy++) {
-                int y = center.getY() + dy;
-                if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) return false;
-                for (int dz = -RADIUS - 1; dz <= RADIUS + 1; dz++) {
-                    if (!level.getBlockState(center.offset(dx, dy, dz)).isAir()) return false;
+    @FunctionalInterface
+    interface NonAirVisitor {
+        boolean visit(BlockPos.MutableBlockPos pos, BlockState state);
+    }
+
+    /** Iterates only non-air blocks inside a world box, skipping empty 16x16x16 chunk sections in O(1). */
+    static boolean forEachNonAirBlock(ServerLevel level, int minX, int maxX, int minY, int maxY,
+            int minZ, int maxZ, NonAirVisitor visitor) {
+        int clampedMinY = Math.max(level.getMinBuildHeight(), minY);
+        int clampedMaxY = Math.min(level.getMaxBuildHeight() - 1, maxY);
+        if (clampedMinY > clampedMaxY) return true;
+
+        int minCX = minX >> 4;
+        int maxCX = maxX >> 4;
+        int minCZ = minZ >> 4;
+        int maxCZ = maxZ >> 4;
+        int minSecY = clampedMinY >> 4;
+        int maxSecY = clampedMaxY >> 4;
+
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int cx = minCX; cx <= maxCX; cx++) {
+            for (int cz = minCZ; cz <= maxCZ; cz++) {
+                LevelChunk chunk = level.getChunk(cx, cz);
+                int xStart = Math.max(0, minX - (cx << 4));
+                int xEnd = Math.min(15, maxX - (cx << 4));
+                int zStart = Math.max(0, minZ - (cz << 4));
+                int zEnd = Math.min(15, maxZ - (cz << 4));
+                for (int secY = minSecY; secY <= maxSecY; secY++) {
+                    int secIdx = chunk.getSectionIndexFromSectionY(secY);
+                    if (secIdx < 0 || secIdx >= chunk.getSectionsCount()) continue;
+                    LevelChunkSection section = chunk.getSection(secIdx);
+                    if (section == null || section.hasOnlyAir()) continue;
+                    int yStart = Math.max(0, clampedMinY - (secY << 4));
+                    int yEnd = Math.min(15, clampedMaxY - (secY << 4));
+                    for (int ly = yStart; ly <= yEnd; ly++) {
+                        int wy = (secY << 4) + ly;
+                        for (int lx = xStart; lx <= xEnd; lx++) {
+                            int wx = (cx << 4) + lx;
+                            for (int lz = zStart; lz <= zEnd; lz++) {
+                                BlockState state = section.getBlockState(lx, ly, lz);
+                                if (!state.isAir()) {
+                                    pos.set(wx, wy, (cz << 4) + lz);
+                                    if (!visitor.visit(pos, state)) return false;
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
         return true;
     }
 
+    private static boolean isEmptySector(ServerLevel level, BlockPos center) {
+        int minY = center.getY() - RADIUS - 1;
+        int maxY = center.getY() + RADIUS + 1;
+        if (minY < level.getMinBuildHeight() || maxY >= level.getMaxBuildHeight()) return false;
+        boolean allAir = forEachNonAirBlock(level,
+            center.getX() - RADIUS - 1, center.getX() + RADIUS + 1,
+            minY, maxY,
+            center.getZ() - RADIUS - 1, center.getZ() + RADIUS + 1,
+            (pos, state) -> false);
+        if (!allAir) return false;
+        AABB bounds = new AABB(center).inflate(RADIUS + 1);
+        return level.getEntitiesOfClass(Player.class, bounds, entity -> true).isEmpty();
+    }
+
     static void buildBoundary(ServerLevel level, BlockPos center) {
         int minY = Math.max(level.getMinBuildHeight(), center.getY() - RADIUS - 1);
         int maxY = Math.min(level.getMaxBuildHeight() - 1, center.getY() + RADIUS + 1);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockState barrier = Blocks.BARRIER.defaultBlockState();
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         for (int d = -RADIUS - 1; d <= RADIUS + 1; d++) {
             for (int y = minY; y <= maxY; y++) {
-                putBarrier(level, center.offset(d, y - center.getY(), -RADIUS - 1));
-                putBarrier(level, center.offset(d, y - center.getY(), RADIUS + 1));
-                putBarrier(level, center.offset(-RADIUS - 1, y - center.getY(), d));
-                putBarrier(level, center.offset(RADIUS + 1, y - center.getY(), d));
+                level.setBlock(pos.set(center.getX() + d, y, center.getZ() - RADIUS - 1), barrier, flags);
+                level.setBlock(pos.set(center.getX() + d, y, center.getZ() + RADIUS + 1), barrier, flags);
+                level.setBlock(pos.set(center.getX() - RADIUS - 1, y, center.getZ() + d), barrier, flags);
+                level.setBlock(pos.set(center.getX() + RADIUS + 1, y, center.getZ() + d), barrier, flags);
             }
-            putBarrier(level, center.offset(d, -RADIUS - 1, 0));
-            putBarrier(level, center.offset(d, RADIUS + 1, 0));
             for (int z = -RADIUS; z <= RADIUS; z++) {
-                putBarrier(level, center.offset(d, -RADIUS - 1, z));
-                putBarrier(level, center.offset(d, RADIUS + 1, z));
+                level.setBlock(pos.set(center.getX() + d, center.getY() - RADIUS - 1, center.getZ() + z), barrier, flags);
+                level.setBlock(pos.set(center.getX() + d, center.getY() + RADIUS + 1, center.getZ() + z), barrier, flags);
             }
         }
-    }
-
-    private static void putBarrier(ServerLevel level, BlockPos pos) {
-        level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), 2);
     }
 
     static boolean createStationaryBody(ServerPlayer player, ServerLevel level, CompoundTag session) {
@@ -348,19 +441,17 @@ public final class AmonFutureSimulation {
     static void clearSector(ServerLevel level, BlockPos center) {
         for (Entity entity : level.getEntitiesOfClass(Entity.class, new AABB(center).inflate(RADIUS + 2),
                 candidate -> !(candidate instanceof ServerPlayer))) entity.discard();
-        for (int dx = -RADIUS - 1; dx <= RADIUS + 1; dx++) {
-            for (int dy = -RADIUS - 1; dy <= RADIUS + 1; dy++) {
-                for (int dz = -RADIUS - 1; dz <= RADIUS + 1; dz++) {
-                    BlockPos pos = center.offset(dx, dy, dz);
-                    if (pos.getY() >= level.getMinBuildHeight() && pos.getY() < level.getMaxBuildHeight()
-                            && !level.getBlockState(pos).isAir()) {
-                        net.minecraft.world.Clearable.tryClear(level.getBlockEntity(pos));
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS
-                            | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE);
-                    }
-                }
-            }
-        }
+        BlockState air = Blocks.AIR.defaultBlockState();
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        forEachNonAirBlock(level,
+            center.getX() - RADIUS - 1, center.getX() + RADIUS + 1,
+            center.getY() - RADIUS - 1, center.getY() + RADIUS + 1,
+            center.getZ() - RADIUS - 1, center.getZ() + RADIUS + 1,
+            (pos, state) -> {
+                net.minecraft.world.Clearable.tryClear(level.getBlockEntity(pos));
+                level.setBlock(pos, air, flags);
+                return true;
+            });
     }
 
     static ResourceKey<Level> dimension(CompoundTag session) {

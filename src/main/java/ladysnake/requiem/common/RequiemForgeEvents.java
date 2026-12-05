@@ -15,6 +15,7 @@ import ladysnake.requiem.common.entity.PlayerShellEntity;
 import ladysnake.requiem.common.entity.effect.AttritionStatusEffect;
 import ladysnake.requiem.common.entity.effect.RequiemStatusEffects;
 import ladysnake.requiem.common.god.AmonPresentConstruction;
+import ladysnake.requiem.common.god.AmonPastRewind;
 import ladysnake.requiem.common.god.GodAbilitySystem;
 import ladysnake.requiem.common.item.EmptySoulVesselItem;
 import ladysnake.requiem.common.remnant.PlayerBodyTracker;
@@ -76,6 +77,11 @@ public final class RequiemForgeEvents {
 
     public static void init() {
         NeoForge.EVENT_BUS.register(RequiemForgeEvents.class);
+        NeoForge.EVENT_BUS.addListener(AmonPastRewind::onServerTick);
+        NeoForge.EVENT_BUS.addListener(AmonPastRewind::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(AmonPastRewind::onEntityJoin);
+        NeoForge.EVENT_BUS.addListener(AmonPastRewind::onEntityLeave);
+        NeoForge.EVENT_BUS.addListener(AmonPastRewind::onIncomingDamage);
         NeoForge.EVENT_BUS.register(MarbasCannabisFarming.class);
         NeoForge.EVENT_BUS.register(ladysnake.requiem.common.item.CannabisSeasoning.class);
         NeoForge.EVENT_BUS.addListener(ladysnake.requiem.common.entity.effect.UnsteadyAimStatusEffect::onEntityTick);
@@ -110,11 +116,24 @@ public final class RequiemForgeEvents {
             event.setCanceled(true);
             return;
         }
+        if (event.getEntity() instanceof ServerPlayer serverPlayer) {
+            if (AmonPresentConstruction.isCommitting(serverPlayer)) {
+                event.setCanceled(true);
+                return;
+            }
+            if (AmonPresentConstruction.isInConstruction(serverPlayer)) {
+                AmonPresentConstruction.recordEdit(serverPlayer, event.getPos());
+            }
+        }
         PhenexStructureSystem.onBlockPlaced(event);
     }
 
     @SubscribeEvent
     public static void onPhenexItemToss(ItemTossEvent event) {
+        if (event.getPlayer() instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isCommitting(serverPlayer)) {
+            event.setCanceled(true);
+            return;
+        }
         PhenexStructureSystem.onItemToss(event);
     }
 
@@ -138,6 +157,10 @@ public final class RequiemForgeEvents {
     @SubscribeEvent
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            if (player.getTags().contains(ladysnake.requiem.common.god.AmonTemporalModes.TAG)) {
+                AmonPastRewind.syncFusion(player, ladysnake.requiem.common.god.AmonTemporalModes.getMode(player)
+                    == ladysnake.requiem.common.god.AmonTemporalModes.Mode.PAST);
+            }
             PlayerRespawnCallback.EVENT.invoker().onPlayerRespawn(player, false);
             player.onUpdateAbilities();
         }
@@ -145,6 +168,7 @@ public final class RequiemForgeEvents {
 
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        AmonPastRewind.onRosterChanged(event);
         if (event.getEntity() instanceof ServerPlayer player) {
             ladysnake.requiem.common.SayItCompatibilityManager.onLogin(player);
             ladysnake.requiem.common.god.AmonFutureSimulation.onLogin(player);
@@ -155,6 +179,7 @@ public final class RequiemForgeEvents {
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        AmonPastRewind.onRosterChanged(event);
         if (event.getEntity() instanceof ServerPlayer player) {
             ladysnake.requiem.common.god.AmonFutureSimulation.onLogout(player);
             ladysnake.requiem.common.ghost.ParmenidesManager.clearProjections(player);
@@ -165,6 +190,7 @@ public final class RequiemForgeEvents {
 
     @SubscribeEvent
     public static void onStartTracking(PlayerEvent.StartTracking event) {
+        AmonPastRewind.onStartTracking(event);
         if (event.getEntity() instanceof ServerPlayer tracker) {
             GodAbilitySystem.onStartTracking(tracker, event.getTarget());
         }
@@ -223,6 +249,8 @@ public final class RequiemForgeEvents {
                     return;
                 }
             }
+            // Amon needs the normal death screen to rewind their own death.
+            if (AmonPastRewind.canRewindDeath(player)) return;
             RemnantComponent remnant = RemnantComponent.get(player);
             if (!remnant.hasChosenRemnantType()) {
                 DeathSuspender suspender = DeathSuspender.get(player);
@@ -293,6 +321,11 @@ public final class RequiemForgeEvents {
     public static void onAttackEntity(AttackEntityEvent event) {
         Player player = event.getEntity();
         Entity target = event.getTarget();
+        if (AmonPresentConstruction.isFrozenEntity(target)
+                || (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isCommitting(serverPlayer))) {
+            event.setCanceled(true);
+            return;
+        }
         if (MarbasAbilitySystem.onAttackEntity(player, target)) {
             event.setCanceled(true);
             return;
@@ -343,6 +376,12 @@ public final class RequiemForgeEvents {
         Player player = event.getEntity();
         Entity target = event.getTarget();
         ItemStack held = event.getItemStack();
+        if (AmonPresentConstruction.isFrozenEntity(target)
+                || (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isCommitting(serverPlayer))) {
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
+            return;
+        }
 
         if (GodAbilitySystem.onRightClick(player, event.getHand())) {
             event.setCancellationResult(InteractionResult.SUCCESS);
@@ -425,12 +464,30 @@ public final class RequiemForgeEvents {
     }
 
     @SubscribeEvent
+    public static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        if (AmonPresentConstruction.isFrozenEntity(event.getTarget())
+                || (event.getEntity() instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isCommitting(serverPlayer))) {
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
     public static void onBreakBlock(BlockEvent.BreakEvent event) {
         Player player = event.getPlayer();
         if (event.getLevel() instanceof ServerLevel level
                 && ladysnake.requiem.common.god.AmonPresentConstruction.isCommitLocked(level, event.getPos())) {
             event.setCanceled(true);
             return;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            if (AmonPresentConstruction.isCommitting(serverPlayer)) {
+                event.setCanceled(true);
+                return;
+            }
+            if (AmonPresentConstruction.isInConstruction(serverPlayer)) {
+                AmonPresentConstruction.recordEdit(serverPlayer, event.getPos());
+            }
         }
         if (player != null && RemnantComponent.isIncorporeal(player) && !player.isCreative()) {
             event.setCanceled(true);
@@ -444,11 +501,15 @@ public final class RequiemForgeEvents {
         Player player = event.getEntity();
         if (event.getLevel() instanceof ServerLevel level
                 && (AmonPresentConstruction.isCommitLocked(level, event.getPos())
+                    || (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isCommitting(serverPlayer))
                     || (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isProtected(serverPlayer)
                         && level.getBlockState(event.getPos()).is(net.minecraft.world.level.block.Blocks.ENDER_CHEST)))) {
             event.setCancellationResult(InteractionResult.FAIL);
             event.setCanceled(true);
             return;
+        }
+        if (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isInConstruction(serverPlayer)) {
+            AmonPresentConstruction.recordEdit(serverPlayer, event.getPos());
         }
         if (ladysnake.requiem.common.god.GodSeveredHeadHelper.isBleedingSeveredHead(event.getItemStack())) {
             player.startUsingItem(event.getHand());
@@ -516,6 +577,11 @@ public final class RequiemForgeEvents {
     @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         Player player = event.getEntity();
+        if (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isCommitting(serverPlayer)) {
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
+            return;
+        }
         if (ladysnake.requiem.common.god.GodSeveredHeadHelper.isBleedingSeveredHead(event.getItemStack())) {
             player.startUsingItem(event.getHand());
             event.setCancellationResult(InteractionResult.CONSUME);
@@ -595,7 +661,8 @@ public final class RequiemForgeEvents {
     @SubscribeEvent
     public static void onItemPickup(ItemEntityPickupEvent.Pre event) {
         Player player = event.getPlayer();
-        if (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isCommitting(serverPlayer)) {
+        if (AmonPresentConstruction.isFrozenEntity(event.getItemEntity())
+                || (player instanceof ServerPlayer serverPlayer && AmonPresentConstruction.isCommitting(serverPlayer))) {
             event.setCanPickup(TriState.FALSE);
             return;
         }
@@ -622,7 +689,8 @@ public final class RequiemForgeEvents {
 
     @SubscribeEvent
     public static void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player && AmonPresentConstruction.isCommitting(player)) {
+        if (AmonPresentConstruction.isFrozenEntity(event.getEntity())
+                || (event.getEntity() instanceof ServerPlayer player && AmonPresentConstruction.isCommitting(player))) {
             event.setCanceled(true);
             return;
         }

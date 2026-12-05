@@ -54,6 +54,18 @@ public final class ClientMessageHandling {
             (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonProjectionRenderer.accept(payload)));
         registrar.playToClient(RequiemNetworking.AmonSimulationStatePayload.TYPE, RequiemNetworking.AmonSimulationStatePayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonFutureSimulationClient.accept(payload)));
+        registrar.playToClient(RequiemNetworking.AmonPastTimelinePayload.TYPE, RequiemNetworking.AmonPastTimelinePayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonPastClient.acceptTimeline(payload)));
+        registrar.playToClient(RequiemNetworking.AmonPastVisualPayload.TYPE, RequiemNetworking.AmonPastVisualPayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonPastClient.acceptVisual(payload)));
+        registrar.playToClient(RequiemNetworking.AmonPastTracesPayload.TYPE, RequiemNetworking.AmonPastTracesPayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonPastClient.acceptTraces(payload)));
+        registrar.playToClient(RequiemNetworking.AmonPastPlaybackPayload.TYPE, RequiemNetworking.AmonPastPlaybackPayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonPastClient.setPlayback(payload.active())));
+        registrar.playToClient(RequiemNetworking.AmonPastAccessPayload.TYPE, RequiemNetworking.AmonPastAccessPayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonPastClient.setDeathAccess(payload.allowed())));
+        registrar.playToClient(RequiemNetworking.AmonPastRevivePayload.TYPE, RequiemNetworking.AmonPastRevivePayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.AmonPastClient.revive()));
         registrar.playToClient(RequiemNetworking.GodDustTransitionPayload.TYPE, RequiemNetworking.GodDustTransitionPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> ladysnake.requiem.client.god.GodDustTransitionRenderer.startTransition(
                 payload.entityId(), payload.materializing(), payload.x(), payload.y(), payload.z(),

@@ -8,6 +8,7 @@ for %%D in (
     "c:\Mods developer\pigomc-main\pigomc-main\neoforge-1.21.1"
     "c:\Mods developer\aliendimensions-template-1.21.1"
     "c:\Mods developer\Requiem 1.21.1"
+    "c:\Mods developer\bodycam"
 ) do (
     echo.
     echo === Building %%~D ===
@@ -30,4 +31,4 @@ for %%D in (
 )
 
 echo.
-echo All 3 mod jars built and copied to "%DEST%".
+echo All 4 mod jars built and copied to "%DEST%".

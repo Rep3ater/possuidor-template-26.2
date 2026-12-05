@@ -1,6 +1,9 @@
 package ladysnake.requiem.common.god;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.minecraft.core.BlockPos;
@@ -23,6 +26,8 @@ public final class AmonTemporalModes {
 
     public enum Mode { NONE, FUTURE, PRESENT, PAST }
 
+    private static final java.util.Map<ServerPlayer, Boolean> PAST_ACCESS = new java.util.WeakHashMap<>();
+
     private AmonTemporalModes() { }
 
     public static Mode getMode(ServerPlayer player) {
@@ -42,11 +47,12 @@ public final class AmonTemporalModes {
         Mode mode = switch (command) {
             case "future" -> Mode.FUTURE;
             case "present", "presente" -> Mode.PRESENT;
-            case "passado" -> Mode.PAST;
+            case "past", "passado" -> Mode.PAST;
             default -> null;
         };
         if (mode == null) return;
         event.setCanceled(true);
+        if (AmonPastRewind.isScrubbing(player.serverLevel().getServer())) return;
         if (mode != Mode.FUTURE && AmonFutureSimulation.isActive(player)) {
             AmonFutureSimulation.exit(player);
         }
@@ -55,26 +61,40 @@ public final class AmonTemporalModes {
             : command.equals("future");
         player.getPersistentData().putString(MODE_KEY, mode.name());
         player.getPersistentData().putBoolean(PROJECTION_KEY, projection);
+        if ((current == Mode.PAST) != (mode == Mode.PAST)) AmonPastRewind.syncFusion(player, mode == Mode.PAST);
+        if (mode == Mode.FUTURE || mode == Mode.PRESENT) {
+            AmonFutureSimulation.prewarmSector(player);
+        }
         PacketDistributor.sendToPlayer(player, new RequiemNetworking.AmonProjectionPayload(projection, List.of()));
-        player.displayClientMessage(Component.literal(switch (mode) {
-            case FUTURE -> projection ? "Future Projection enabled." : "Future Projection disabled.";
-            case PRESENT -> "Present selected.";
-            case PAST -> "Past selected; rewind is reserved for a later implementation.";
-            case NONE -> "Temporal mode cleared.";
-        }), true);
+        Component status = switch (mode) {
+            case FUTURE -> Component.literal(projection ? "Future Projection enabled." : "Future Projection disabled.");
+            case PRESENT -> Component.literal("Present selected.");
+            case PAST -> Component.translatable("requiem.amon_past.selected", Component.keybind("key.requiem.amon_future"));
+            case NONE -> Component.literal("Temporal mode cleared.");
+        };
+        player.displayClientMessage(status, true);
     }
 
     public static void tickPlayer(ServerPlayer player) {
-        if (!player.getTags().contains(TAG)) {
+        boolean hasTag = player.getTags().contains(TAG);
+        if (!java.util.Objects.equals(PAST_ACCESS.put(player, hasTag), hasTag)) {
+            PacketDistributor.sendToPlayer(player, new RequiemNetworking.AmonPastAccessPayload(hasTag));
+        }
+        if (!hasTag) {
             if (AmonFutureSimulation.isActive(player)) AmonFutureSimulation.exit(player);
-            if (player.getPersistentData().getBoolean(PROJECTION_KEY)) {
+            if (getMode(player) == Mode.PAST) AmonPastRewind.syncFusion(player, false);
+            if (getMode(player) != Mode.NONE || player.getPersistentData().getBoolean(PROJECTION_KEY)) {
                 player.getPersistentData().putBoolean(PROJECTION_KEY, false);
                 player.getPersistentData().putString(MODE_KEY, Mode.NONE.name());
                 PacketDistributor.sendToPlayer(player, new RequiemNetworking.AmonProjectionPayload(false, List.of()));
             }
             return;
         }
-        if (player.tickCount % 5 != 0 || !isProjectionActive(player) || getMode(player) != Mode.FUTURE) return;
+        Mode currentMode = getMode(player);
+        if (player.tickCount % 400 == 0 && (currentMode == Mode.FUTURE || currentMode == Mode.PRESENT)) {
+            AmonFutureSimulation.prewarmSector(player);
+        }
+        if (player.tickCount % 5 != 0 || !isProjectionActive(player) || currentMode != Mode.FUTURE) return;
         List<List<BlockPos>> paths = new ArrayList<>();
         AABB area = player.getBoundingBox().inflate(32.0D);
         int inspected = 0;
@@ -115,13 +135,36 @@ public final class AmonTemporalModes {
             PacketDistributor.sendToPlayer(player, new RequiemNetworking.AmonProjectionPayload(false, List.of()));
             return;
         }
-        if (isProjectionActive(player) && getMode(player) == Mode.FUTURE) {
+        Mode mode = getMode(player);
+        if (mode == Mode.PAST) AmonPastRewind.syncFusion(player, true);
+        if (mode == Mode.FUTURE || mode == Mode.PRESENT) {
+            AmonFutureSimulation.prewarmSector(player);
+        }
+        if (isProjectionActive(player) && mode == Mode.FUTURE) {
             PacketDistributor.sendToPlayer(player, new RequiemNetworking.AmonProjectionPayload(true, List.of()));
         }
     }
 
+    static void selectPastFromDeath(ServerPlayer player) {
+        player.getPersistentData().putString(MODE_KEY, Mode.PAST.name());
+        player.getPersistentData().putBoolean(PROJECTION_KEY, false);
+        PacketDistributor.sendToPlayer(player, new RequiemNetworking.AmonProjectionPayload(false, List.of()));
+        AmonPastRewind.syncFusion(player, true);
+    }
+
+    static void preserveSelection(ServerPlayer player, CompoundTag snapshot) {
+        CompoundTag persistent = snapshot.getCompound("NeoForgeData");
+        persistent.putString(MODE_KEY, getMode(player).name());
+        persistent.putBoolean(PROJECTION_KEY, isProjectionActive(player));
+        snapshot.put("NeoForgeData", persistent);
+        ListTag tags = snapshot.getList("Tags", 8);
+        tags.removeIf(tag -> TAG.equals(tag.getAsString()));
+        if (player.getTags().contains(TAG)) tags.add(StringTag.valueOf(TAG));
+        snapshot.put("Tags", tags);
+    }
+
     public static void onPlayerClone(ServerPlayer original, ServerPlayer clone) {
-        if (clone.getTags().contains(TAG) && original.getTags().contains(TAG)) {
+        if (original.getTags().contains(TAG)) {
             clone.getPersistentData().putString(MODE_KEY, original.getPersistentData().getString(MODE_KEY));
             clone.getPersistentData().putBoolean(PROJECTION_KEY, original.getPersistentData().getBoolean(PROJECTION_KEY));
         } else {

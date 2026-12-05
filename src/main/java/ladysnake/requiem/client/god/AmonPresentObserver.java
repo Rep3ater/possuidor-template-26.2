@@ -139,7 +139,19 @@ final class AmonPresentObserver {
     static void render(Minecraft minecraft, RenderLevelStageEvent event, boolean green) {
         if (!visible || avatar == null || avatar.level() != minecraft.level) return;
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        Vec3 relative = avatar.getPosition(partialTick).subtract(event.getCamera().getPosition());
+        float yaw = Mth.rotLerp(partialTick, avatar.yRotO, avatar.getYRot()) * Mth.DEG_TO_RAD;
+        float stride = Mth.sin(avatar.walkAnimation.position(partialTick) * 0.8F)
+            * avatar.walkAnimation.speed(partialTick) * 0.3F;
+        float height = avatar.isShiftKeyDown() ? -0.17F : 0.0F;
+        renderCloud(minecraft, event, avatar.getPosition(partialTick), yaw, stride, height,
+            green ? Palette.GREEN : Palette.BLUE, avatar.tickCount + partialTick);
+    }
+
+    enum Palette { BLUE, GREEN, RED }
+
+    static void renderCloud(Minecraft minecraft, RenderLevelStageEvent event, Vec3 position, float yaw,
+            float stride, float height, Palette palette, float time) {
+        Vec3 relative = position.subtract(event.getCamera().getPosition());
         RenderType type = RenderType.debugQuads();
         var buffers = minecraft.renderBuffers().bufferSource();
         PoseStack pose = new PoseStack();
@@ -153,13 +165,9 @@ final class AmonPresentObserver {
         RenderSystem.enableDepthTest();
         try {
             VertexConsumer particles = buffers.getBuffer(type);
-            float yaw = Mth.rotLerp(partialTick, avatar.yRotO, avatar.getYRot()) * Mth.DEG_TO_RAD;
-            float stride = Mth.sin(avatar.walkAnimation.position(partialTick) * 0.8F)
-                * avatar.walkAnimation.speed(partialTick) * 0.3F;
-            float height = avatar.isShiftKeyDown() ? -0.17F : 0.0F;
             Vector3f right = new Vector3f(1, 0, 0).rotate(event.getCamera().rotation()).mul(0.021F);
             Vector3f up = new Vector3f(0, 1, 0).rotate(event.getCamera().rotation()).mul(0.021F);
-            ParticleCloud cloud = new ParticleCloud(particles, pose.last(), right, up, yaw, green, avatar.tickCount + partialTick);
+            ParticleCloud cloud = new ParticleCloud(particles, pose.last(), right, up, yaw, palette, time);
             cloud.part(-4, 24, 8, 8, 4, height, 0);
             cloud.part(-4, 12, 8, 12, 2, height, 0);
             cloud.part(-8, 12, 4, 12, 2, height, stride);
@@ -175,7 +183,7 @@ final class AmonPresentObserver {
     }
 
     private record ParticleCloud(VertexConsumer vertices, PoseStack.Pose pose, Vector3f right,
-            Vector3f up, float yaw, boolean green, float time) {
+            Vector3f up, float yaw, Palette palette, float time) {
 
         void part(int left, int bottom, int width, int height, int depth, float lowered, float stride) {
             float sin = Mth.sin(yaw);
@@ -205,8 +213,15 @@ final class AmonPresentObserver {
 
         private void point(float x, float y, float z, float shimmer) {
             int secondary = Math.round(shimmer * 2600);
-            int greenChannel = green ? 255 : 140 + secondary;
-            int blueChannel = green ? 70 + secondary : 255;
+            int greenChannel = switch (palette) {
+                case GREEN -> 255;
+                case BLUE -> 140 + secondary;
+                case RED -> 50 + secondary;
+            };
+            int blueChannel = switch (palette) {
+                case GREEN, RED -> 70 + secondary;
+                case BLUE -> 255;
+            };
             vertex(x, y, z, -1, -1, greenChannel, blueChannel);
             vertex(x, y, z, 1, -1, greenChannel, blueChannel);
             vertex(x, y, z, 1, 1, greenChannel, blueChannel);
@@ -218,7 +233,7 @@ final class AmonPresentObserver {
                 x + right.x * horizontal + up.x * vertical,
                 y + right.y * horizontal + up.y * vertical,
                 z + right.z * horizontal + up.z * vertical)
-                .setColor(20, greenChannel, blueChannel, 255);
+                .setColor(palette == Palette.RED ? 255 : 20, greenChannel, blueChannel, 255);
         }
     }
 
