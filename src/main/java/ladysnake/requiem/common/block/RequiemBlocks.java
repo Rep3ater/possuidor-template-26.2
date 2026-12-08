@@ -107,10 +107,21 @@ public final class RequiemBlocks {
         CreativeModeTabs.FUNCTIONAL_BLOCKS,
         BlockBehaviour.Properties.ofFullCopy(Blocks.NETHER_WART_BLOCK).strength(1.5F, 1.5F).noOcclusion()
     );
-    public static final SoulReactorBlock SOUL_REACTOR = makeWithoutItem(
+    public static final Block SOUL_REACTOR = makeWithoutItem(
         SoulReactorBlock::new,
         "soul_reactor",
         BlockBehaviour.Properties.ofFullCopy(Blocks.TINTED_GLASS).lightLevel(state -> 7).noOcclusion()
+    );
+    // Standalone decorative blocks from the floor/wall/ceiling texture set.
+    public static final Block FLOOR = make(Block::new, "floor", CreativeModeTabs.BUILDING_BLOCKS, BlockBehaviour.Properties.ofFullCopy(Blocks.STONE));
+    public static final Block WALL = make(Block::new, "wall", CreativeModeTabs.BUILDING_BLOCKS, BlockBehaviour.Properties.ofFullCopy(Blocks.STONE));
+    public static final Block TOP_WALL = make(Block::new, "top_wall", CreativeModeTabs.BUILDING_BLOCKS, BlockBehaviour.Properties.ofFullCopy(Blocks.STONE));
+    public static final Block CEILING = make(Block::new, "ceiling", CreativeModeTabs.BUILDING_BLOCKS, BlockBehaviour.Properties.ofFullCopy(Blocks.STONE));
+    public static final Block UPSIDE_DOWN_IRON_DOOR = make(
+        UpsideDownIronDoorBlock::new,
+        "upside_down_iron_door",
+        CreativeModeTabs.BUILDING_BLOCKS,
+        BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_DOOR)
     );
 
     private static Block makeVariant(Block base, String id) {

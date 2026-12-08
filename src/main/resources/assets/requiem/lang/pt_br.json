@@ -369,5 +369,10 @@
   "requiem.phenex.mix_souls.fled_success": "§6[Phenex] §bAlmas misturadas (%s + %s) fugiram para §e%s§b, substituindo sua vida por §a%s HP§b!",
   "requiem.phenex.forge_in_haures_fire_hint": "§6[Phenex] §eTodas as Pedras Flamejantes devem ser craftadas jogando 1 Vaso de Alma Preenchido em um Fogo de Haures da cor desejada!",
   "gui.requiem.limiter.title": "Painel de Controle Demoníaco & Regras",
-  "requiem.limiter.ability_locked": "§cEsta habilidade está bloqueada pelo servidor."
+  "requiem.limiter.ability_locked": "§cEsta habilidade está bloqueada pelo servidor.",
+  "block.requiem.floor": "Piso",
+  "block.requiem.wall": "Parede",
+  "block.requiem.top_wall": "Parede Superior",
+  "block.requiem.ceiling": "Teto",
+  "block.requiem.upside_down_iron_door": "Porta de Ferro Invertida"
 }
