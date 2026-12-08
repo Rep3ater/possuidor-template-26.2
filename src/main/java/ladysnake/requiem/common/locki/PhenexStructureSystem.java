@@ -75,6 +75,7 @@ public final class PhenexStructureSystem {
 
     public static void onItemToss(ItemTossEvent event) {
         if (!(event.getPlayer() instanceof ServerPlayer player) || !(player.level() instanceof ServerLevel level)) return;
+        if (!PhenexAbilitySystem.isPhenex(player)) return;
         ItemEntity dropped = event.getEntity();
         ItemStack stack = dropped.getItem();
         if (stack.isEmpty() || !stack.has(DataComponents.CUSTOM_NAME)) return;

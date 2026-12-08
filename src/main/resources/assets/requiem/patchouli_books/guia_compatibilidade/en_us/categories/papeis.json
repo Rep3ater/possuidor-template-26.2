@@ -1,0 +1,6 @@
+{
+  "name": "Tags de jogador",
+  "description": "Papéis reconhecidos pelo Requiem e pelo PixelGore. Um operador pode atribuir ou remover essas tags no mundo.",
+  "icon": "minecraft:name_tag",
+  "sortnum": 0
+}

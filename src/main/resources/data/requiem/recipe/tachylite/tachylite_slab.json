@@ -5,7 +5,7 @@
     "###"
   ],
   "key": {
-    "#": "requiem:tachylite/tachylite"
+    "#": {"item": "requiem:tachylite/tachylite"}
   },
   "result": {
     "id": "requiem:tachylite/tachylite_slab",

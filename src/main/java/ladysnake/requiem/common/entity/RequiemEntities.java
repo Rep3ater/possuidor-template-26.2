@@ -113,6 +113,19 @@ public final class RequiemEntities {
         .sized(0.7f, 2.05f).clientTrackingRange(8).updateInterval(2)
         .build(Requiem.id("immortal_homunculus").toString());
 
+    public static final EntityType<WhipLashEntity> WHIP_LASH = EntityType.Builder.<WhipLashEntity>of(WhipLashEntity::new, MobCategory.MISC)
+        .sized(0.3f, 0.3f).clientTrackingRange(8).updateInterval(1).noSave().noSummon()
+        .build(Requiem.id("whip_lash").toString());
+
+    public static final EntityType<PhenexSoulEntity> PHENEX_SOUL = EntityType.Builder.<PhenexSoulEntity>of(PhenexSoulEntity::new, MobCategory.MISC)
+        .sized(0.45f, 0.45f).clientTrackingRange(10).updateInterval(1).noSave().noSummon()
+        .build(Requiem.id("phenex_soul").toString());
+
+    public static final EntityType<HauresFlamingStoneEntity> HAURES_FLAMING_STONE = EntityType.Builder
+        .<HauresFlamingStoneEntity>of(HauresFlamingStoneEntity::new, MobCategory.MISC)
+        .sized(0.32f, 0.32f).clientTrackingRange(8).updateInterval(2).fireImmune()
+        .build(Requiem.id("haures_flaming_stone").toString());
+
     public static void register(RegisterEvent.RegisterHelper<EntityType<?>> helper) {
         helper.register(Requiem.id("player_shell"), PLAYER_SHELL);
         helper.register(Requiem.id("parmenides_projection"), PARMENIDES_PROJECTION);
@@ -126,6 +139,9 @@ public final class RequiemEntities {
         helper.register(Requiem.id("robotic_construct"), ROBOTIC_CONSTRUCT);
         helper.register(Requiem.id("homunculus"), HOMUNCULUS);
         helper.register(Requiem.id("immortal_homunculus"), IMMORTAL_HOMUNCULUS);
+        helper.register(Requiem.id("whip_lash"), WHIP_LASH);
+        helper.register(Requiem.id("phenex_soul"), PHENEX_SOUL);
+        helper.register(Requiem.id("haures_flaming_stone"), HAURES_FLAMING_STONE);
     }
 
     public static void postRegister() {

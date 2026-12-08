@@ -1,0 +1,17 @@
+{
+  "name": "Alimentos na tag de carnes",
+  "icon": "minecraft:cooked_beef",
+  "category": "requiem:registros",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)#minecraft:meat$() é uma tag de itens. O Alien Dimensions acrescenta filés e pernis alienígenas, crus e cozidos. PixelGore acrescenta carne salgada crua e cozida, espeto e porção de churrasco."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "No modpack",
+      "text": "Os dois arquivos usam $(bold)replace: false$(). Uma receita ou um sistema que consulte essa tag pode encontrar os itens dos dois mods. Uma receita que consulte outra tag de carnes segue a lista daquela outra tag."
+    }
+  ]
+}

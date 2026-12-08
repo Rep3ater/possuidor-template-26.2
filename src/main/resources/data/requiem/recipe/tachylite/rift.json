@@ -7,9 +7,9 @@
     "ORO"
   ],
   "key": {
-    "E": "minecraft:ender_pearl",
-    "O": "minecraft:crying_obsidian",
-    "R": "requiem:tachylite/runestone"
+    "E": {"item": "minecraft:ender_pearl"},
+    "O": {"item": "minecraft:crying_obsidian"},
+    "R": {"item": "requiem:tachylite/runestone"}
   },
   "result": {
     "id": "requiem:tachylite/runic/rift",

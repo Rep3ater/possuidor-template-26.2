@@ -33,6 +33,11 @@ public abstract class CameraMixin {
 
     @Inject(method = "setup", at = @At("TAIL"))
     private void requiem$marbasFallingCamera(BlockGetter level, Entity entity, boolean detached, boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
+        if (ladysnake.requiem.client.locki.SoulReactorTrapClientState.isTrapped()) {
+            Vec3 trapPos = ladysnake.requiem.client.locki.SoulReactorTrapClientState.desiredCameraPos(partialTick);
+            this.setPosition(trapPos.x, trapPos.y, trapPos.z);
+            return;
+        }
         if (ladysnake.requiem.client.god.GodCutsceneClientState.isCutsceneActive()
                 && ladysnake.requiem.client.god.GodCutsceneClientState.isLocalPlayerParticipant()) {
             ladysnake.requiem.client.god.GodCutsceneClientState.updateCameraChoreography(partialTick);

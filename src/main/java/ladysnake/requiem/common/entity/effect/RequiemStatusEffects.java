@@ -59,6 +59,7 @@ public final class RequiemStatusEffects {
 
     public static final DeferredHolder<MobEffect, MobEffect> CANNABIS_ONSET = DeferredHolder.create(Registries.MOB_EFFECT, Requiem.id("cannabis_onset"));
     public static final DeferredHolder<MobEffect, MobEffect> UNSTEADY_AIM = DeferredHolder.create(Registries.MOB_EFFECT, Requiem.id("unsteady_aim"));
+    public static final DeferredHolder<MobEffect, MobEffect> CAT_DISGUISE = DeferredHolder.create(Registries.MOB_EFFECT, Requiem.id("cat_disguise"));
 
     public static void register(RegisterEvent.RegisterHelper<MobEffect> helper) {
         helper.register(Requiem.id("attrition"), new AttritionStatusEffect(MobEffectCategory.HARMFUL, 0xAA3322)
@@ -75,6 +76,7 @@ public final class RequiemStatusEffects {
         helper.register(Requiem.id("ash_lung"), new CorruptionMarkerStatusEffect(0xB5A58A));
         helper.register(Requiem.id("brain_damage"), new CorruptionMarkerStatusEffect(0xB47AC7));
         helper.register(Requiem.id("homunculus_mental_health"), new CorruptionMarkerStatusEffect(0xE6D75C));
+        helper.register(Requiem.id("cat_disguise"), new CatSkinStatusEffect());
     }
 
     public static void postRegister() {

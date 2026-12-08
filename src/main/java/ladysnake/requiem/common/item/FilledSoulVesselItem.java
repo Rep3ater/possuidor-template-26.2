@@ -57,9 +57,47 @@ public class FilledSoulVesselItem extends Item {
         CustomData.update(DataComponents.CUSTOM_DATA, result, tag -> {
             CompoundTag soulFragment = new CompoundTag();
             soulFragment.putString("type", BuiltInRegistries.ENTITY_TYPE.getKey(type).toString());
+            soulFragment.putDouble("max_health", resolveDefaultMaxHealth(type));
             tag.put(SOUL_FRAGMENT_NBT, soulFragment);
         });
         return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static double resolveDefaultMaxHealth(EntityType<?> type) {
+        if (type == null) return 20.0D;
+        try {
+            EntityType<? extends LivingEntity> livingType = (EntityType<? extends LivingEntity>) type;
+            if (net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(livingType)) {
+                return net.minecraft.world.entity.ai.attributes.DefaultAttributes.getSupplier(livingType)
+                    .getValue(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
+            }
+        } catch (Throwable ignored) {}
+        return 20.0D;
+    }
+
+    public static java.util.Optional<EntityType<?>> getContainedEntityType(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof FilledSoulVesselItem)) {
+            return java.util.Optional.empty();
+        }
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (!tag.contains(SOUL_FRAGMENT_NBT, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            return java.util.Optional.empty();
+        }
+        ResourceLocation id = ResourceLocation.tryParse(tag.getCompound(SOUL_FRAGMENT_NBT).getString("type"));
+        return id == null ? java.util.Optional.empty() : BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+    }
+
+    public static double getContainedSoulMaxHealth(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return 20.0D;
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (tag.contains(SOUL_FRAGMENT_NBT, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            CompoundTag frag = tag.getCompound(SOUL_FRAGMENT_NBT);
+            if (frag.contains("max_health") && frag.getDouble("max_health") > 0.0D) {
+                return frag.getDouble("max_health");
+            }
+        }
+        return getContainedEntityType(stack).map(FilledSoulVesselItem::resolveDefaultMaxHealth).orElse(20.0D);
     }
 
     private final EmptySoulVesselItem emptySoulVessel;

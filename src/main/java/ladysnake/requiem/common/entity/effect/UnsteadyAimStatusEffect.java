@@ -35,13 +35,18 @@ public final class UnsteadyAimStatusEffect extends MobEffect {
     }
 
     public static void consumeOral(LivingEntity consumer, int onsetTicks) {
+        consumeOral(consumer, onsetTicks, BigInteger.ONE);
+    }
+
+    public static void consumeOral(LivingEntity consumer, int onsetTicks, BigInteger amount) {
+        if (amount == null || amount.signum() <= 0) return;
         var active = consumer.getEffect(RequiemStatusEffects.UNSTEADY_AIM);
         moveLegacyOnset(consumer, active);
 
         var pending = consumer.getEffect(RequiemStatusEffects.CANNABIS_ONSET);
         int duration = pending == null || pending.isInfiniteDuration()
             ? onsetTicks : Math.min(pending.getDuration(), onsetTicks);
-        BigInteger doses = level(consumer, pending, PENDING_LEVEL).add(BigInteger.ONE);
+        BigInteger doses = level(consumer, pending, PENDING_LEVEL).add(amount);
         if (setEffect(consumer, RequiemStatusEffects.CANNABIS_ONSET, PENDING_LEVEL, duration, doses)) {
             announce(consumer, "message.requiem.buzz.pending", doses);
         }

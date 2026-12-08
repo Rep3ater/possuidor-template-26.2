@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "requiem:item/haures_flaming_stone_base",
+    "layer1": "requiem:item/haures_flaming_stone_overlay"
+  }
+}

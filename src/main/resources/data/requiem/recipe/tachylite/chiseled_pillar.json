@@ -6,7 +6,7 @@
     "#"
   ],
   "key": {
-    "#": "requiem:tachylite/chiseled"
+    "#": {"item": "requiem:tachylite/chiseled"}
   },
   "result": {
     "id": "requiem:tachylite/chiseled_pillar",

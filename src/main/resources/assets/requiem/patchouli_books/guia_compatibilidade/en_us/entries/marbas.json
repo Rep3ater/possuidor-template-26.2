@@ -1,0 +1,22 @@
+{
+  "name": "Marbas",
+  "icon": "minecraft:fermented_spider_eye",
+  "category": "requiem:papeis",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Como operador, use $(bold)/tag @s add Marbas$(). Requiem e PixelGore reconhecem a marca com qualquer combinação de maiúsculas e minúsculas.$(br2)Retire a marca criada aqui com $(bold)/tag @s remove Marbas$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Marbas no Requiem",
+      "text": "A tag libera as interações de cultivo de Marbas. Escreva $(bold)embryo$() ou $(bold)fetus$() no chat para receber o item correspondente.$(br2)O enxofre do PixelGore, $(bold)pixelgore:sulfur$(), também pode atrair e alimentar homúnculos do Requiem para a reprodução."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Marbas no PixelGore",
+      "text": "A marca autoriza o uso das ferramentas de cirurgia. Sobre uma mesa de cirurgia, segure o botão de agachar e olhe para baixo para separar a alma do corpo. Perto do corpo, repita o gesto para voltar.$(br2)Abra o $(bold)Guia Visual de Marbas$() do PixelGore para ver a montagem da mesa e o fluxo de atendimento."
+    }
+  ]
+}

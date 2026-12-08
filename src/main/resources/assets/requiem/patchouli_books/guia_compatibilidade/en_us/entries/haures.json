@@ -1,0 +1,37 @@
+{
+  "name": "Haures",
+  "icon": "minecraft:fire_charge",
+  "category": "requiem:papeis",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Como operador, use $(bold)/tag @s add Haures$() para marcar seu jogador. Requiem e PixelGore aceitam variações de maiúsculas, mas usar a mesma grafia facilita conferir com $(bold)/tag @s list$().$(br2)Para retirar a marca criada aqui, use $(bold)/tag @s remove Haures$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Mundo de Haures",
+      "text": "Com Requiem instalado, escreva $(bold)World!$() no chat. O painel abre as opções de terreno, clima, gravidade e tempo de $(bold)requiem:world$(). A configuração pertence a essa dimensão e pode afetar quem estiver nela."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Chama de Haures",
+      "text": "Com PixelGore instalado, mire no alvo ou no chão e use $(bold)/pixelgore fire$(). O chat também aceita $(bold)FIRE!$(). Se você acumulou $(l:requiem:phenex)Phenex$(/l) no mesmo jogador, prefira $(bold)/pixelgore fire$() para acionar só o fogo de Haures."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Colírios e isqueiro",
+      "text": "No PixelGore, os colírios de Haures mudam a cor e os efeitos da chama. Usar isqueiro ou carga de fogo acende a chama de Haures: ela se comporta como fogo normal (apaga com o tempo e chuva, queima eternamente na Netherrack e acende portais de Obsidiana)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Alien Dimensions",
+      "text": "O projeto Alien Dimensions consultado registra o mod como $(bold)aliendimensions$(). Nesse código, as integrações observadas estão descritas em $(l:requiem:alien_dimensions)Alien Dimensions e PixelGore$(/l). A leitura da tag de jogador Haures foi confirmada no Requiem e no PixelGore."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Duque e Príncipe",
+      "text": "$(bold)Duque (Gato):$() Use $(bold)gato! [jogador] [cinza|laranja|preto|siames|tigre]$() para aplicar uma poção temporária que muda a skin vanilla para 4 tipos de gato + variação de tigre.$(br2)$(bold)Príncipe (Dado):$() Crafte o $(bold)Dado do Príncipe Haures$() ou fale $(bold)dado!$() no chat para girar buffs e debuffs variados das poções do jogo."
+    }
+  ]
+}

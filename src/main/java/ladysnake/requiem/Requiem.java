@@ -110,8 +110,15 @@ public final class Requiem {
         CcaNeoForgeEngine.registerScoreboardInitializer(requiemComponents);
 
         modEventBus.addListener(ServerMessageHandling::registerPayloadHandlers);
+        modEventBus.addListener(ladysnake.requiem.common.locki.SoulReactorSystem::registerCapabilities);
+        ladysnake.requiem.common.limiter.LimiterMenu.TYPES.register(modEventBus);
+        modEventBus.addListener(ladysnake.requiem.common.limiter.AbilityLimiters::publishBridges);
         modEventBus.addListener(io.github.ladysnake.blabber.impl.common.BlabberDynamicMetaregistry::onNewDatapackRegistry);
         modEventBus.addListener(ladysnake.requiem.data.RequiemDataGeneration::gatherServerData);
+        modEventBus.addListener((net.neoforged.neoforge.event.RegisterGameTestsEvent event) -> {
+            event.register(ladysnake.requiem.common.gametest.SoulReactorGameTests.class);
+            event.register(ladysnake.requiem.common.gametest.HauresAndPhenexGameTests.class);
+        });
 
         modEventBus.addListener(this::onRegister);
         RequiemGamerules.init();
@@ -205,6 +212,23 @@ public final class Requiem {
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
         RequiemCommand.register(event.getDispatcher());
+        var releaseBuilder = com.mojang.brigadier.arguments.StringArgumentType.greedyString();
+        for (String root : new String[]{"Release", "release"}) {
+            event.getDispatcher().register(
+                net.minecraft.commands.Commands.literal(root)
+                    .then(net.minecraft.commands.Commands.argument("code", releaseBuilder)
+                        .executes(ctx -> {
+                            net.minecraft.server.level.ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            String code = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "code");
+                            if (ladysnake.requiem.common.locki.SoulReactorTrapManager.isTrapped(player)
+                                    && ("Release " + code).trim().equalsIgnoreCase(ladysnake.requiem.common.locki.SoulReactorTrapManager.RELEASE_COMMAND)) {
+                                ladysnake.requiem.common.locki.SoulReactorTrapManager.releasePlayer(player, true);
+                                return 1;
+                            }
+                            return 0;
+                        }))
+            );
+        }
     }
 
     private void onAddReloadListeners(AddReloadListenerEvent event) {

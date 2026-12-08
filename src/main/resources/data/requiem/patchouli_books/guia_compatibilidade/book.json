@@ -1,0 +1,10 @@
+{
+  "name": "Guia de compatibilidade do Requiem",
+  "subtitle": "Tags e interações entre mods",
+  "landing_text": "Uma referência para jogar com Requiem, PixelGore, Alien Dimensions e Bodycam no Minecraft 1.21.1.$(br2)Confira a grafia de cada tag de jogador e descubra o que muda quando os mods estão juntos.",
+  "use_resource_pack": true,
+  "creative_tab": "minecraft:tools_and_utilities",
+  "show_progress": false,
+  "show_toasts": false,
+  "text_overflow_mode": "resize"
+}

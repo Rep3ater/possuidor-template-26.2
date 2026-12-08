@@ -24,6 +24,30 @@ Additional Resources:
 Community Documentation: https://docs.neoforged.net/  
 NeoForged Discord: https://discord.neoforged.net/
 
+## Demonic Ability Limiters
+
+On a server running Requiem, type your own Minecraft UUID or
+`ae8a9925-8936-4627-a7e7-2926f4b780c6` into chat without a slash to open the
+admin panel. Operator permission level 2 is required. Each switch starts locked
+and saves its state for that world. Players need the matching role tag to use an
+enabled ability. Operators can grant one with `/tag <player> add <role>`.
+
+| Role tag | Requiem | Alien Dimensions | PixelGore |
+| --- | --- | --- | --- |
+| `Haures` | World customization | Create or retune rifts, and enter rifts or warp. These are separate switches. | Demonic fire and eye drops |
+| `Marbas` | Cultivation and homunculi | | Surgery and soul separation |
+| `Phenex` | Powers, Soul Locator, Nucleus entry and cloning | | Molecular lab |
+
+The alien rift creation switch covers the Rift Catalyst and books thrown into a
+portal by a player. The entry switch also covers `/aliendim warp` and
+`/aliendim random`. Return rifts and `/aliendim return` let players leave an
+alien world after its entry switch is locked.
+
+Use the updated builds of Alien Dimensions and PixelGore to activate their
+bridges. Either companion can run separately from Requiem with its original
+role checks. The three updated builds run together on Minecraft 1.21.1 with
+NeoForge 21.1.268 or later in the 21.1 line.
+
 Speech bubble translation
 =========================
 

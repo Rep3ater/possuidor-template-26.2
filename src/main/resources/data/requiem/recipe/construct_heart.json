@@ -2,8 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "minecraft:nether_star",
-    "#requiem:construct_meat"
+    {"item": "minecraft:nether_star"},
+    {"tag": "requiem:construct_meat"}
   ],
   "result": {
     "id": "requiem:construct_heart",

@@ -2,6 +2,8 @@ package ladysnake.requiem.common.god;
 
 import ladysnake.requiem.Requiem;
 import ladysnake.requiem.common.ghost.ParmenidesProjectionEntity;
+import ladysnake.requiem.common.locki.PlayerOrbitingSoulManager;
+import ladysnake.requiem.common.locki.PlayerOrbitingSoulManager.PlayerSoulSnapshot;
 import ladysnake.requiem.common.network.RequiemNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -61,6 +63,8 @@ public final class AmonPresentConstruction {
     private static final Map<UUID, EditTracker> EDIT_TRACKERS = new HashMap<>();
     private static final Map<UUID, MotionTracker> MOTION_TRACKERS = new HashMap<>();
     private static final Map<UUID, CommitPlan> COMMITS = new HashMap<>();
+    private static final Map<UUID, PlayerSoulSnapshot> SAVED_SOULS = new HashMap<>();
+    private static final Map<UUID, List<UUID>> REAL_AGGRO_MOBS = new HashMap<>();
 
     private AmonPresentConstruction() { }
 
@@ -187,6 +191,8 @@ public final class AmonPresentConstruction {
         session.putInt("oz", offsetZ);
 
         try {
+            SAVED_SOULS.put(player.getUUID(), PlayerOrbitingSoulManager.capturePlayerSnapshot(player));
+            REAL_AGGRO_MOBS.put(player.getUUID(), AmonFutureSimulation.capturePlayerAggressors(level, player, origin));
             AmonFutureSimulation.copyRegion(level, origin, offsetX, offsetY, offsetZ);
             copyFrozenEntities(level, origin, offsetX, offsetY, offsetZ);
             AmonFutureSimulation.buildBoundary(level, center);
@@ -205,6 +211,8 @@ public final class AmonPresentConstruction {
             PacketDistributor.sendToPlayer(player, new RequiemNetworking.AmonSimulationStatePayload(RequiemNetworking.AmonVisualMode.PRESENT));
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("Present construction entered. ALT commits. Sneak + ALT discards."), true);
         } catch (Throwable failure) {
+            SAVED_SOULS.remove(player.getUUID());
+            REAL_AGGRO_MOBS.remove(player.getUUID());
             BASELINES.remove(player.getUUID());
             EDIT_TRACKERS.remove(player.getUUID());
             MOTION_TRACKERS.remove(player.getUUID());
@@ -672,7 +680,11 @@ public final class AmonPresentConstruction {
             if (!hasNoSolidCollision(player, level, plan.endPos())) {
                 moveNearPosition(player, level, BlockPos.containing(plan.endPos()), plan.origin());
             }
+            AmonFutureSimulation.restorePlayerAggressors(level, player, REAL_AGGRO_MOBS.remove(player.getUUID()));
+        } else {
+            REAL_AGGRO_MOBS.remove(player.getUUID());
         }
+        SAVED_SOULS.remove(player.getUUID());
         player.setDeltaMovement(Vec3.ZERO);
         player.fallDistance = 0.0F;
         player.clearFire();
@@ -705,7 +717,16 @@ public final class AmonPresentConstruction {
         }
         try {
             restoreAfterCommit(player, plan.playerSnapshot(), plan.dimension(), plan.startPos(), plan.yaw(), plan.pitch());
+            PlayerSoulSnapshot savedSouls = SAVED_SOULS.remove(player.getUUID());
+            if (savedSouls != null && player.getServer() != null) {
+                PlayerOrbitingSoulManager.applySnapshot(player.getServer(), player.getUUID(), savedSouls);
+            }
+            if (level != null) {
+                AmonFutureSimulation.restorePlayerAggressors(level, player, REAL_AGGRO_MOBS.remove(player.getUUID()));
+            }
         } finally {
+            SAVED_SOULS.remove(player.getUUID());
+            REAL_AGGRO_MOBS.remove(player.getUUID());
             player.getPersistentData().remove(COMMITTING);
             COMMITS.remove(player.getUUID());
         }
@@ -720,11 +741,18 @@ public final class AmonPresentConstruction {
         discardSector(level, player.getUUID(), session, center);
         try {
             AmonFutureSimulation.restorePlayer(player, session.getCompound("player").copy());
+            PlayerSoulSnapshot savedSouls = SAVED_SOULS.remove(player.getUUID());
+            if (savedSouls != null) {
+                PlayerOrbitingSoulManager.applySnapshot(server, player.getUUID(), savedSouls);
+            }
             player.teleportTo(level, player.getX(), player.getY(), player.getZ(),
                 Set.of(), session.getFloat("yaw"), session.getFloat("pitch"));
+            AmonFutureSimulation.restorePlayerAggressors(level, player, REAL_AGGRO_MOBS.remove(player.getUUID()));
         } catch (Throwable failure) {
             Requiem.LOGGER.error("Could not restore Amon after Present construction for {}", player.getGameProfile().getName(), failure);
         } finally {
+            SAVED_SOULS.remove(player.getUUID());
+            REAL_AGGRO_MOBS.remove(player.getUUID());
             player.getPersistentData().remove(ACTIVE);
             player.getPersistentData().remove(SESSION);
             BASELINES.remove(player.getUUID());
@@ -762,6 +790,8 @@ public final class AmonPresentConstruction {
         CommitPlan plan = COMMITS.get(player.getUUID());
         if (plan != null) cancelCommit(player, plan);
         if (isInConstruction(player)) discard(player, player.getPersistentData().getCompound(SESSION).copy());
+        SAVED_SOULS.remove(player.getUUID());
+        REAL_AGGRO_MOBS.remove(player.getUUID());
         BASELINES.remove(player.getUUID());
         EDIT_TRACKERS.remove(player.getUUID());
         MOTION_TRACKERS.remove(player.getUUID());

@@ -238,6 +238,7 @@ public class EmptySoulVesselItem extends Item {
                 CompoundTag soulFragment = resTag.contains(FilledSoulVesselItem.SOUL_FRAGMENT_NBT, net.minecraft.nbt.Tag.TAG_COMPOUND) ? resTag.getCompound(FilledSoulVesselItem.SOUL_FRAGMENT_NBT) : new CompoundTag();
                 NbtCompat.putUuid(soulFragment, "uuid", recordUuid);
                 soulFragment.putString("type", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(finalTarget.getType()).toString());
+                soulFragment.putDouble("max_health", finalTarget.getMaxHealth());
                 resTag.put(FilledSoulVesselItem.SOUL_FRAGMENT_NBT, soulFragment);
             });
             switch (captureType.get()) {

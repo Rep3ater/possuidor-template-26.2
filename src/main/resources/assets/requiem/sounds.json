@@ -214,6 +214,15 @@
     ],
     "subtitle": "requiem:subtitles.entity.mortician.prepare_attack"
   },
+  "entity.mortician.trade": {
+    "subtitle": "requiem:subtitles.entity.mortician.trade",
+    "sounds": [
+      {
+        "name": "minecraft:entity.villager.trade",
+        "type": "event"
+      }
+    ]
+  },
   "entity.mortician.yes": {
     "sounds": [
       "mob/skeleton/say1",
@@ -639,6 +648,36 @@
   "god.climax_tinnitus": {
     "sounds": [
       "requiem:god/climax_tinnitus"
+    ]
+  },
+  "phenex.soul_comet_launch": {
+    "sounds": [
+      "requiem:phenex/soul_comet_launch"
+    ]
+  },
+  "phenex.soul_ricochet": {
+    "sounds": [
+      "requiem:phenex/soul_ricochet"
+    ]
+  },
+  "phenex.soul_barrage_charge": {
+    "sounds": [
+      "requiem:phenex/soul_barrage_charge"
+    ]
+  },
+  "phenex.soul_nova_detonate": {
+    "sounds": [
+      "requiem:phenex/soul_nova_detonate"
+    ]
+  },
+  "phenex.soul_rend_impact": {
+    "sounds": [
+      "requiem:phenex/soul_rend_impact"
+    ]
+  },
+  "phenex.soul_whip_crack": {
+    "sounds": [
+      "requiem:phenex/soul_whip_crack"
     ]
   }
 }

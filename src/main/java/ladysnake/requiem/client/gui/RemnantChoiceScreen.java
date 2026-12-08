@@ -23,7 +23,8 @@ public class RemnantChoiceScreen extends Screen {
         VERY_DISINTERESTED
     }
 
-    private record DialogueChoice(Component text, Runnable onSelect) {}
+    private record DialogueChoice(Component text, Runnable onSelect) {
+    }
 
     private DialogueState currentState = DialogueState.INTRODUCTION;
     private final List<DialogueChoice> currentChoices = new ArrayList<>();
@@ -54,82 +55,73 @@ public class RemnantChoiceScreen extends Screen {
             case INTRODUCTION -> {
                 this.currentDialogueText = Component.translatable("requiem:dialogue.first_contact.introduction.text");
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.introduction.explain"),
-                    () -> loadState(DialogueState.EXPLANATION)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.introduction.explain"),
+                        () -> loadState(DialogueState.EXPLANATION)));
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.introduction.yes"),
-                    () -> loadState(DialogueState.INTERESTED)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.introduction.yes"),
+                        () -> loadState(DialogueState.INTERESTED)));
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.introduction.no"),
-                    () -> loadState(DialogueState.DISINTERESTED)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.introduction.no"),
+                        () -> loadState(DialogueState.DISINTERESTED)));
             }
             case EXPLANATION -> {
                 this.currentDialogueText = Component.translatable("requiem:dialogue.first_contact.explanation.text");
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.explanation.ok"),
-                    () -> loadState(DialogueState.INTRODUCTION)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.explanation.ok"),
+                        () -> loadState(DialogueState.INTRODUCTION)));
             }
             case INTERESTED -> {
                 this.currentDialogueText = Component.translatable("requiem:dialogue.first_contact.interested.text");
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.doubt"),
-                    () -> loadState(DialogueState.INTRODUCTION)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.doubt"),
+                        () -> loadState(DialogueState.INTRODUCTION)));
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.confirm"),
-                    () -> loadState(DialogueState.VERY_INTERESTED)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.confirm"),
+                        () -> loadState(DialogueState.VERY_INTERESTED)));
             }
             case DISINTERESTED -> {
                 this.currentDialogueText = Component.translatable("requiem:dialogue.first_contact.disinterested.text");
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.doubt"),
-                    () -> loadState(DialogueState.INTRODUCTION)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.doubt"),
+                        () -> loadState(DialogueState.INTRODUCTION)));
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.confirm"),
-                    () -> loadState(DialogueState.VERY_DISINTERESTED)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.confirm"),
+                        () -> loadState(DialogueState.VERY_DISINTERESTED)));
             }
             case VERY_INTERESTED -> {
-                this.currentDialogueText = Component.translatable("requiem:dialogue.first_contact.very_interested.text");
+                this.currentDialogueText = Component
+                        .translatable("requiem:dialogue.first_contact.very_interested.text");
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.final_doubt"),
-                    () -> loadState(DialogueState.INTERESTED)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.final_doubt"),
+                        () -> loadState(DialogueState.INTERESTED)));
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.final_confirm"),
-                    () -> {
-                        RequiemNetworking.sendDialogueActionMessage(0);
-                        playSelectSound();
-                        this.onClose();
-                    }
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.final_confirm"),
+                        () -> {
+                            RequiemNetworking.sendDialogueActionMessage(0);
+                            playSelectSound();
+                            this.onClose();
+                        }));
             }
             case VERY_DISINTERESTED -> {
-                this.currentDialogueText = Component.translatable("requiem:dialogue.first_contact.very_disinterested.text");
+                this.currentDialogueText = Component
+                        .translatable("requiem:dialogue.first_contact.very_disinterested.text");
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.final_doubt"),
-                    () -> loadState(DialogueState.DISINTERESTED)
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.final_doubt"),
+                        () -> loadState(DialogueState.DISINTERESTED)));
                 this.currentChoices.add(new DialogueChoice(
-                    Component.translatable("requiem:dialogue.first_contact.final_confirm"),
-                    () -> {
-                        RequiemNetworking.sendDialogueActionMessage(1);
-                        playSelectSound();
-                        this.onClose();
-                    }
-                ));
+                        Component.translatable("requiem:dialogue.first_contact.final_confirm"),
+                        () -> {
+                            RequiemNetworking.sendDialogueActionMessage(1);
+                            playSelectSound();
+                            this.onClose();
+                        }));
             }
         }
     }
 
     private void playSelectSound() {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F));
+        Minecraft.getInstance().getSoundManager()
+                .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F));
     }
 
     private int getChoiceIndexAt(double mouseX, double mouseY) {
@@ -167,7 +159,7 @@ public class RemnantChoiceScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-                if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9) {
+        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9) {
             int index = keyCode - GLFW.GLFW_KEY_1;
             if (index < this.currentChoices.size()) {
                 playSelectSound();
@@ -208,9 +200,20 @@ public class RemnantChoiceScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // Deep ethereal darkening overlay
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // 1. Runs vanilla 1.21.1 background blur first (remove this line if you want
+        // zero blur)
+        this.renderBlurredBackground(partialTick);
+
+        // 2. Your custom deep ethereal darkening overlay (replaces vanilla's gray
+        // gradient)
         graphics.fill(0, 0, this.width, this.height, 0xC0060912);
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // 1. Call super.render FIRST so renderBackground() + blur run BEFORE your UI
+        super.render(graphics, mouseX, mouseY, partialTick);
 
         int boxWidth = Math.min(this.width - 40, 520);
         int boxHeight = 155;
@@ -230,7 +233,6 @@ public class RemnantChoiceScreen extends Screen {
 
         // Speaker tag tab
         int speakerTagWidth = 170;
-        int speakerTagHeight = 18;
         graphics.fill(boxLeft + 12, boxTop - 10, boxLeft + 12 + speakerTagWidth, boxTop + 8, 0xFF192130);
         graphics.fill(boxLeft + 12, boxTop - 10, boxLeft + 12 + speakerTagWidth, boxTop - 8, 0xFF5D789D);
         graphics.drawString(this.font, Component.literal("§6§l✦ A Whispering Voice ✦"), boxLeft + 20, boxTop - 6, 0xFFFFFFFF, true);
@@ -272,7 +274,5 @@ public class RemnantChoiceScreen extends Screen {
             int textColor = isHovered ? 0xFFFFFFFF : 0xFFCCCCCC;
             graphics.drawString(this.font, label, itemLeft + 10, itemTop + 7, textColor, true);
         }
-
-        super.render(graphics, mouseX, mouseY, partialTick);
     }
 }

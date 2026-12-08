@@ -1,6 +1,6 @@
 {
   "type": "minecraft:stonecutting",
-  "ingredient": "#requiem:tachylite_stairs",
+  "ingredient": {"tag": "requiem:tachylite_stairs"},
   "result": {
     "id": "requiem:tachylite/chiseled_stairs",
     "count": 1

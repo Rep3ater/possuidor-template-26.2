@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "pixelgore:haures_fire",
+      "required": false
+    }
+  ]
+}

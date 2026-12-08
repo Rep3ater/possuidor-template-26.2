@@ -178,6 +178,47 @@ public final class ServerMessageHandling {
                     context.enqueueWork(() -> ladysnake.requiem.common.god.AmonPastRewind.handleInput(player, payload));
                 }
             });
+        registrar.playToServer(RequiemNetworking.BrainMazeCompletePayload.TYPE, RequiemNetworking.BrainMazeCompletePayload.STREAM_CODEC,
+            (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player) {
+                    context.enqueueWork(() -> ladysnake.requiem.common.locki.PhenexBrainMinigameManager.handleCompletion(
+                        player, payload.sessionId(), payload.claimedSouls(), payload.elapsedTicks()));
+                }
+            });
+        registrar.playToServer(RequiemNetworking.BrainItemPunchPayload.TYPE, RequiemNetworking.BrainItemPunchPayload.STREAM_CODEC,
+            (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player && player.level() instanceof ServerLevel level) {
+                    context.enqueueWork(() -> {
+                        if (level.getEntity(payload.itemEntityId()) instanceof net.minecraft.world.entity.item.ItemEntity itemEntity) {
+                            ladysnake.requiem.common.locki.PhenexBrainMinigameManager.startFromItemEntity(player, level, itemEntity);
+                        }
+                    });
+                }
+            });
+        registrar.playToServer(RequiemNetworking.CatchOrbitingSoulPayload.TYPE, RequiemNetworking.CatchOrbitingSoulPayload.STREAM_CODEC,
+            (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player && player.level() instanceof ServerLevel level) {
+                    context.enqueueWork(() -> {
+                        if (level.getEntity(payload.ownerEntityId()) instanceof ServerPlayer owner) {
+                            ladysnake.requiem.common.locki.PlayerOrbitingSoulManager.catchOrbitingSoul(player, owner, payload.orbIndex());
+                        }
+                    });
+                }
+            });
+        registrar.playToServer(RequiemNetworking.PhenexSoulActionPayload.TYPE, RequiemNetworking.PhenexSoulActionPayload.STREAM_CODEC,
+            (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player) {
+                    context.enqueueWork(() ->
+                        ladysnake.requiem.common.locki.PhenexAbilitySystem.onBareHandRightClick(player, payload.sneaking()));
+                }
+            });
+        registrar.playToServer(RequiemNetworking.PhenexDeathChatPayload.TYPE, RequiemNetworking.PhenexDeathChatPayload.STREAM_CODEC,
+            (payload, context) -> {
+                if (context.player() instanceof ServerPlayer player) {
+                    context.enqueueWork(() ->
+                        ladysnake.requiem.common.locki.PhenexAbilitySystem.handleDeathChat(player, payload.message()));
+                }
+            });
 
         // Clientbound codecs are declared here, but actual client handlers are registered
         // in RegisterClientPayloadHandlersEvent to keep client-only classes off the server.
@@ -260,6 +301,7 @@ public final class ServerMessageHandling {
         registrar.playToClient(RequiemNetworking.ShellProfileSyncPayload.TYPE, RequiemNetworking.ShellProfileSyncPayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.LockiStatePayload.TYPE, RequiemNetworking.LockiStatePayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.HomunculusBrainOpenPayload.TYPE, RequiemNetworking.HomunculusBrainOpenPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.MarbasStatePayload.TYPE, RequiemNetworking.MarbasStatePayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.ParmenidesStatePayload.TYPE, RequiemNetworking.ParmenidesStatePayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.OutOfBodyBodyPayload.TYPE, RequiemNetworking.OutOfBodyBodyPayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.ParmenidesPreviewDataPayload.TYPE, RequiemNetworking.ParmenidesPreviewDataPayload.STREAM_CODEC, (payload, context) -> {});
@@ -277,6 +319,12 @@ public final class ServerMessageHandling {
         registrar.playToClient(RequiemNetworking.AmonPastRevivePayload.TYPE, RequiemNetworking.AmonPastRevivePayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.GodDustTransitionPayload.TYPE, RequiemNetworking.GodDustTransitionPayload.STREAM_CODEC, (payload, context) -> {});
         registrar.playToClient(RequiemNetworking.HauresDimensionGuiOpenPayload.TYPE, RequiemNetworking.HauresDimensionGuiOpenPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.BrainMazeOpenPayload.TYPE, RequiemNetworking.BrainMazeOpenPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.OrbitingSoulsSyncPayload.TYPE, RequiemNetworking.OrbitingSoulsSyncPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.SoulReactorTrapPayload.TYPE, RequiemNetworking.SoulReactorTrapPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.PhenexImpactFramePayload.TYPE, RequiemNetworking.PhenexImpactFramePayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.CatSkinSyncPayload.TYPE, RequiemNetworking.CatSkinSyncPayload.STREAM_CODEC, (payload, context) -> {});
+        registrar.playToClient(RequiemNetworking.PhenexDeathAccessPayload.TYPE, RequiemNetworking.PhenexDeathAccessPayload.STREAM_CODEC, (payload, context) -> {});
     }
 
     private static void handleHauresDimensionComportSave(RequiemNetworking.HauresDimensionComportSavePayload payload, IPayloadContext context) {

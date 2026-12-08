@@ -67,6 +67,11 @@ public final class RequiemItems {
     public static final DemonSoulVesselItem SEALED_REMNANT_VESSEL = new DemonSoulVesselItem(RemnantTypes.REMNANT, ChatFormatting.RED, new Item.Properties().stacksTo(1), "requiem:remnant_vessel.curse");
     public static final Item PHENEX_SCROLL = new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
     public static final Item SOUL_LOCATOR = new Item(new Item.Properties().stacksTo(1).rarity(Rarity.RARE));
+    public static final SoulWhipItem SOUL_WHIP = new SoulWhipItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));
+    public static final HauresFlamingStoneItem HAURES_FLAMING_STONE = new HauresFlamingStoneItem(
+        new Item.Properties().stacksTo(16).fireResistant().rarity(Rarity.UNCOMMON));
+    public static final HauresDiceItem HAURES_DICE = new HauresDiceItem(
+        new Item.Properties().stacksTo(1).rarity(Rarity.RARE));
     public static final Item SUFFERING_HEAD = new BlockItem(
         RequiemBlocks.SUFFERING_HEAD,
         new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
@@ -131,6 +136,9 @@ public final class RequiemItems {
         registerItem(helper, ICHOR_VESSEL_RECLAMATION, "ichor_vessel_reclamation", CreativeModeTabs.TOOLS_AND_UTILITIES);
         registerItem(helper, PHENEX_SCROLL, "phenex_scroll", CreativeModeTabs.TOOLS_AND_UTILITIES);
         registerItem(helper, SOUL_LOCATOR, "soul_locator", CreativeModeTabs.TOOLS_AND_UTILITIES);
+        registerItem(helper, SOUL_WHIP, "soul_whip", CreativeModeTabs.TOOLS_AND_UTILITIES);
+        registerItem(helper, HAURES_FLAMING_STONE, "haures_flaming_stone", CreativeModeTabs.COMBAT);
+        registerItem(helper, HAURES_DICE, "haures_dice", CreativeModeTabs.TOOLS_AND_UTILITIES);
         registerItem(helper, SUFFERING_HEAD, "suffering_head", CreativeModeTabs.COMBAT);
         registerItem(helper, SULFUR_CUBE, "sulfur_cube", CreativeModeTabs.INGREDIENTS);
         registerItem(helper, EMBRYO, "embryo", CreativeModeTabs.INGREDIENTS);
@@ -177,7 +185,13 @@ public final class RequiemItems {
         List<ItemLike> items = itemsByGroup.get(event.getTabKey());
         if (items != null) {
             for (ItemLike item : items) {
-                event.accept(item);
+                if (item == HAURES_FLAMING_STONE) {
+                    for (ladysnake.requiem.common.locki.HauresFlameType flame : ladysnake.requiem.common.locki.HauresFlameType.values()) {
+                        event.accept(HauresFlamingStoneItem.createForFlame(flame, 1));
+                    }
+                } else {
+                    event.accept(item);
+                }
             }
         }
     }

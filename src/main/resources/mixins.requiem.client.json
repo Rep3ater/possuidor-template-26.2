@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8",
   "client": [
+    "AbstractClientPlayerMixin",
     "AmonFrozenEntityClientMixin",
     "AmonPastClientParticleMixin",
     "AmonPastClientTickRateMixin",
@@ -18,7 +19,9 @@
     "LockiAstralAudioMixin",
     "LockiCameraMixin",
     "CameraMixin",
-    "SpeechBubblePlayerModelMixin"
+    "SpeechBubblePlayerModelMixin",
+    "compat.CinematicRespawnControllerMixin",
+    "compat.CinematicRespawnScreensMixin"
   ],
   "injectors": {
     "defaultRequire": 1

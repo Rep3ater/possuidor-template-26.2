@@ -15,8 +15,20 @@ public final class RequiemBlockEntities {
         RequiemBlocks.RIFT_RUNE
     ).build(null);
 
+    public static final BlockEntityType<DemonicBrainBlockEntity> DEMONIC_BRAIN = BlockEntityType.Builder.of(
+        DemonicBrainBlockEntity::new,
+        RequiemBlocks.DEMONIC_BRAIN
+    ).build(null);
+
+    public static final BlockEntityType<SoulReactorBlockEntity> SOUL_REACTOR = BlockEntityType.Builder.of(
+        SoulReactorBlockEntity::new,
+        RequiemBlocks.SOUL_REACTOR
+    ).build(null);
+
     public static void register(RegisterEvent.RegisterHelper<BlockEntityType<?>> helper) {
         helper.register(Requiem.id("runic_obsidian"), RUNIC_OBSIDIAN);
+        helper.register(Requiem.id("demonic_brain"), DEMONIC_BRAIN);
+        helper.register(Requiem.id("soul_reactor"), SOUL_REACTOR);
     }
 
     public static void init() {

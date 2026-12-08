@@ -1,397 +1,468 @@
 package ladysnake.requiem.client.gui;
 
+import ladysnake.requiem.common.locki.HomunculusProgram;
+import ladysnake.requiem.common.locki.HomunculusProgram.Command;
+import ladysnake.requiem.common.locki.HomunculusProgram.Group;
 import ladysnake.requiem.common.network.RequiemNetworking;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Connected block-chain editor for a homunculus brain program.
- *
- * The chain is stored as semicolon-separated nodes for backwards compatibility
- * with existing homunculi and their saved programs.
- */
 public final class HomunculusBrainScreen extends Screen {
-    private static final String[] PALETTE_LABELS = {
-        "RETURN HOME", "WAIT", "GUARD", "FIND ITEM", "PICKUP", "TAKE ITEM",
-        "FIND ENTITY", "KILL", "GOTO XYZ", "STORE CHEST", "DROP ITEM", "KILL TARGET", "SAY"
-    };
-    private static final String[] PALETTE_COMMANDS = {
-        "return home", "wait", "guard", "find item:<id>", "pickup", "take item",
-        "find entity:<name>", "kill", "goto x y z", "store chest", "drop item", "kill:<name>", "say:<text>"
-    };
+    private static final int ROW_HEIGHT = 19;
+    private static final int TEXT = 0xFFF0EAE1;
+    private static final int MUTED = 0xFFABB7BC;
+    private static final int GOLD = 0xFFF0CC8D;
+    private static final int RED = 0xFFFFA397;
+    private static final int GREEN = 0xFFAFDDC5;
+
+    private enum Preset {
+        HOME("return home; wait"),
+        COMPANION("follow owner; wait for 3"),
+        COLLECTOR("if empty hand; pickup; return home; store chest; wait for 3"),
+        LOOKOUT("find hostile; if target; alert owner:Hostile nearby!; if target; watch target 3; wait for 2"),
+        MEDIC("if hurt; report status; if health below 50; return home; wait for 5");
+
+        private final String source;
+
+        Preset(String source) {
+            this.source = source;
+        }
+    }
 
     private final int entityId;
-    private final String currentProgram;
-    private EditBox program;
-    private int selectedNode = -1;
-    private String validation = "Click a block on the right to connect it to the end of the chain.";
+    private final String original;
+    private final List<String> undo = new ArrayList<>();
+    private String source;
+    private List<String> chain = List.of();
+    private List<Command> palette = List.of();
+    private HomunculusProgram.Problem problem;
+    private EditBox sourceBox;
+    private EditBox searchBox;
+    private EditBox stepBox;
+    private Button replaceButton;
+    private Button upButton;
+    private Button downButton;
+    private Button duplicateButton;
+    private Button removeButton;
+    private Button undoButton;
+    private Button saveButton;
+    private Group group;
+    private Preset preset = Preset.HOME;
+    private int selected = -1;
+    private int chainOffset;
+    private int paletteOffset;
+    private int left;
+    private int panelWidth;
+    private int split;
+    private int top;
+    private int listTop;
+    private int rows;
+    private int listBottom;
 
-    public HomunculusBrainScreen(int entityId, String currentProgram) {
-        super(Component.literal("Homunculus Brain / Soul Jigsaw"));
+    public HomunculusBrainScreen(int entityId, String program) {
+        super(text("title"));
         this.entityId = entityId;
-        this.currentProgram = currentProgram == null ? "" : currentProgram;
+        this.original = program == null ? "" : program;
+        this.source = this.original;
     }
 
     @Override
     protected void init() {
-        super.init();
-        int left = this.width / 2 - 215;
-        this.program = new EditBox(this.font, left, this.height / 2 - 109, 430, 20,
-            Component.literal("Connected brain blocks"));
-        this.program.setMaxLength(1024);
-        this.program.setHint(Component.literal("Separate commands with ; — e.g. goto 10 64 -4; kill:Chicken; say:Hello there"));
-        this.program.setResponder(value -> this.validation = validationMessage());
-        this.program.setValue(this.currentProgram);
-        this.addRenderableWidget(this.program);
-        this.validation = validationMessage();
+        String search = searchBox == null ? "" : searchBox.getValue();
+        String draft = stepBox == null ? null : stepBox.getValue();
+        panelWidth = Math.min(550, width - 16);
+        left = (width - panelWidth) / 2;
+        split = left + panelWidth / 2;
+        top = Math.max(6, (height - 326) / 2);
+        listTop = top + 87;
+        rows = Math.max(1, (height - top - listTop - 75) / ROW_HEIGHT);
+        listBottom = listTop + rows * ROW_HEIGHT;
+
+        sourceBox = edit(left, top + 27, panelWidth, HomunculusProgram.MAX_LENGTH, "source");
+        sourceBox.setValue(source);
+        sourceBox.setResponder(this::updateSource);
+
+        int half = panelWidth / 2 - 5;
+        int categoryWidth = half / 2;
+        searchBox = edit(split + 5 + categoryWidth, top + 62, half - categoryWidth, 48, "search");
+        searchBox.setHint(text("search"));
+        searchBox.setValue(search);
+        searchBox.setResponder(value -> {
+            paletteOffset = 0;
+            filterPalette();
+        });
+        button(split + 5, top + 62, categoryWidth - 4, groupName(), pressed -> {
+            Group[] groups = Group.values();
+            int next = group == null ? 0 : group.ordinal() + 1;
+            group = next == groups.length ? null : groups[next];
+            pressed.setMessage(groupName());
+            paletteOffset = 0;
+            filterPalette();
+        });
+
+        stepBox = edit(left, listBottom + 4, half - 52, HomunculusProgram.MAX_LENGTH, "step");
+        stepBox.setHint(text("step"));
+        stepBox.setResponder(value -> updateButtons());
+        replaceButton = button(split - 53, listBottom + 4, 48, text("apply"), pressed -> applyStep());
+        button(split + 5, listBottom + 4, half - 53, presetName(), pressed -> {
+            Preset[] presets = Preset.values();
+            preset = presets[(preset.ordinal() + 1) % presets.length];
+            pressed.setMessage(presetName());
+        });
+        button(left + panelWidth - 48, listBottom + 4, 48, text("load"), pressed -> changeSource(preset.source, 0))
+                .setTooltip(Tooltip.create(text("load_help")));
+
+        int toolbarY = listBottom + 27;
+        int actionWidth = Math.min(38, (panelWidth - 116) / 5);
+        upButton = actionButton(0, actionWidth, toolbarY, "↑", "up", () -> move(-1));
+        downButton = actionButton(1, actionWidth, toolbarY, "↓", "down", () -> move(1));
+        duplicateButton = actionButton(2, actionWidth, toolbarY, "+", "duplicate", this::duplicate);
+        removeButton = actionButton(3, actionWidth, toolbarY, "−", "remove", this::remove);
+        undoButton = actionButton(4, actionWidth, toolbarY, "↶", "undo", this::undo);
+        saveButton = button(left + panelWidth - 110, toolbarY, 110, text("save"), pressed -> save());
+
+        updateSource(source);
+        select(selected);
+        if (draft != null && selected >= 0)
+            stepBox.setValue(draft);
+        filterPalette();
     }
 
-    private int left() {
-        return this.width / 2 - 215;
+    private EditBox edit(int x, int y, int w, int limit, String key) {
+        EditBox box = new EditBox(font, x, y, w, 20, text(key));
+        box.setMaxLength(limit);
+        return addRenderableWidget(box);
     }
 
-    private int chainTop() {
-        return this.height / 2 - 75;
+    private Button button(int x, int y, int w, Component label, Button.OnPress handler) {
+        return addRenderableWidget(Button.builder(label, handler).bounds(x, y, w, 20).build());
     }
 
-    private int controlsTop() {
-        return this.height / 2 + 86;
+    private Button actionButton(int slot, int w, int y, String icon, String key, Runnable action) {
+        Button button = button(left + slot * w, y, w - 3, Component.literal(icon), pressed -> action.run());
+        button.setTooltip(Tooltip.create(text(key)));
+        return button;
     }
 
-    private List<String> nodes() {
-        List<String> result = new ArrayList<>();
-        if (this.program == null || this.program.getValue().isBlank()) return result;
-        for (String raw : this.program.getValue().split(";")) {
-            String node = raw.trim();
-            if (!node.isEmpty()) result.add(node);
+    private static Component text(String key, Object... arguments) {
+        return Component.translatable("gui.requiem.marbas." + key, arguments);
+    }
+
+    private Component presetName() {
+        return text("preset." + preset.name().toLowerCase(Locale.ROOT));
+    }
+
+    private Component groupName() {
+        return text("group." + (group == null ? "all" : group.name().toLowerCase(Locale.ROOT)));
+    }
+
+    private static Component commandName(Command command) {
+        return Component.translatable(command.key());
+    }
+
+    private void filterPalette() {
+        String query = searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        palette = Arrays.stream(Command.values()).filter(command -> group == null || command.group == group)
+                .filter(command -> command.example().toLowerCase(Locale.ROOT).contains(query)
+                        || commandName(command).getString().toLowerCase(Locale.ROOT).contains(query))
+                .toList();
+        paletteOffset = Math.clamp(paletteOffset, 0, Math.max(0, palette.size() - rows));
+    }
+
+    private void updateSource(String value) {
+        source = value;
+        chain = HomunculusProgram.nodes(source);
+        problem = HomunculusProgram.validate(source);
+        if (selected >= chain.size())
+            selected = chain.size() - 1;
+        chainOffset = Math.clamp(chainOffset, 0, Math.max(0, chain.size() - rows));
+        if (stepBox != null)
+            refreshStep();
+        updateButtons();
+    }
+
+    private void select(int index) {
+        selected = Math.clamp(index, -1, chain.size() - 1);
+        if (selected >= 0) {
+            if (selected < chainOffset)
+                chainOffset = selected;
+            if (selected >= chainOffset + rows)
+                chainOffset = selected - rows + 1;
         }
-        return result;
+        refreshStep();
+        updateButtons();
     }
 
-    private void setNodes(List<String> nodes) {
-        this.program.setValue(String.join("; ", nodes));
-        if (nodes.isEmpty()) this.selectedNode = -1;
-        else this.selectedNode = Math.max(0, Math.min(this.selectedNode, nodes.size() - 1));
-        this.validation = validationMessage();
+    private void refreshStep() {
+        stepBox.setEditable(selected >= 0);
+        stepBox.setValue(selected < 0 ? "" : chain.get(selected));
     }
 
-    private void appendNode(String node) {
-        List<String> chain = nodes();
-        chain.add(node);
-        this.selectedNode = chain.size() - 1;
-        setNodes(chain);
+    private boolean hasStepDraft() {
+        return selected >= 0 && !stepBox.getValue().trim().equals(chain.get(selected));
     }
 
-    private void moveSelected(int offset) {
-        List<String> chain = nodes();
-        if (this.selectedNode < 0 || this.selectedNode >= chain.size()) return;
-        int destination = this.selectedNode + offset;
-        if (destination < 0 || destination >= chain.size()) return;
-        String node = chain.remove(this.selectedNode);
-        chain.add(destination, node);
-        this.selectedNode = destination;
-        setNodes(chain);
+    private void updateButtons() {
+        if (saveButton == null)
+            return;
+        String draft = stepBox.getValue().trim();
+        boolean validDraft = !draft.isEmpty() && !draft.contains(";");
+        replaceButton.active = selected >= 0 && hasStepDraft() && validDraft
+                && candidateLength(selected, draft) <= HomunculusProgram.MAX_LENGTH;
+        upButton.active = selected > 0;
+        downButton.active = selected >= 0 && selected + 1 < chain.size();
+        duplicateButton.active = selected >= 0
+                && source.length() + chain.get(selected).length() + 2 <= HomunculusProgram.MAX_LENGTH;
+        removeButton.active = selected >= 0;
+        undoButton.active = !undo.isEmpty();
+        saveButton.active = hasStepDraft() ? replaceButton.active : problem == null || source.equals(original);
     }
 
-    private void removeSelected() {
-        List<String> chain = nodes();
-        if (this.selectedNode < 0 || this.selectedNode >= chain.size()) return;
-        chain.remove(this.selectedNode);
-        if (chain.isEmpty()) this.selectedNode = -1;
-        else this.selectedNode = Math.min(this.selectedNode, chain.size() - 1);
-        setNodes(chain);
+    private int candidateLength(int index, String replacement) {
+        List<String> nodes = new ArrayList<>(chain);
+        nodes.set(index, replacement);
+        return String.join("; ", nodes).length();
     }
 
-    private void autoFix() {
-        List<String> chain = nodes();
-        List<String> fixed = new ArrayList<>(chain.size());
-        for (String node : chain) fixed.add(autoFixNode(node));
-        setNodes(fixed);
+    private void changeSource(String next, int index) {
+        if (next.length() > HomunculusProgram.MAX_LENGTH)
+            return;
+        if (!next.equals(source)) {
+            undo.add(source);
+            sourceBox.setValue(next);
+        }
+        select(index);
     }
 
-    private static String autoFixNode(String raw) {
-        String node = raw.trim().replaceAll("\\s+", " ");
-        String lower = node.toLowerCase(Locale.ROOT);
-        if (lower.isBlank()) return "";
-        if (lower.equals("home") || lower.equals("go home")) return "return home";
-        if (lower.equals("take")) return "take item";
-        if (lower.equals("drop")) return "drop item";
-        if (lower.equals("store")) return "store chest";
-        if (lower.equals("say")) return "say:";
-        if (lower.startsWith("say ")) return "say:" + node.substring("say ".length()).trim();
-        if (lower.equals("pickup item")) return "pickup";
-        if (lower.startsWith("pickup ") && !lower.equals("pickup item")) {
-            return "pickup:" + node.substring("pickup ".length()).trim();
-        }
-        if (lower.startsWith("find item ") && !lower.startsWith("find item:")) {
-            return "find item:" + node.substring("find item ".length()).trim();
-        }
-        if (lower.startsWith("find entity ") && !lower.startsWith("find entity:")) {
-            return "find entity:" + node.substring("find entity ".length()).trim();
-        }
-        if (lower.startsWith("kill entity ")) {
-            return "kill:" + node.substring("kill entity ".length()).trim();
-        }
-        if (lower.startsWith("kill ") && !lower.equals("kill entity")) {
-            return "kill:" + node.substring("kill ".length()).trim();
-        }
-        if (lower.equals("kill:")) return "kill";
-        if (lower.equals("pickup:")) return "pickup";
-        if (lower.equals("find item:")) return "find item";
-        if (lower.equals("find entity:")) return "find entity";
-        return node;
+    private void editChain(List<String> nodes, int index) {
+        changeSource(String.join("; ", nodes), index);
     }
 
-    private List<String> validationErrors() {
-        List<String> errors = new ArrayList<>();
-        List<String> chain = nodes();
-        if (chain.isEmpty()) {
-            errors.add("The chain is empty; saving restores the default RETURN HOME command.");
-            return errors;
-        }
-        for (int i = 0; i < chain.size(); i++) {
-            String node = chain.get(i);
-            String lower = node.toLowerCase(Locale.ROOT);
-            boolean known = lower.equals("return home") || lower.equals("home") || lower.equals("go home")
-                || lower.equals("wait") || lower.equals("guard")
-                || lower.equals("take") || lower.equals("take item")
-                || lower.equals("pickup") || lower.equals("pickup item") || lower.startsWith("pickup:") || lower.startsWith("pickup ")
-                || lower.equals("drop") || lower.equals("drop item")
-                || lower.equals("store") || lower.equals("store chest") || lower.startsWith("store chest ")
-                || lower.equals("find item") || lower.startsWith("find item:") || lower.startsWith("find item ")
-                || lower.equals("find entity") || lower.startsWith("find entity:") || lower.startsWith("find entity ")
-                || lower.equals("kill") || lower.equals("kill entity") || lower.startsWith("kill:") || lower.startsWith("kill ")
-                || lower.equals("say") || lower.startsWith("say:") || lower.startsWith("say ");
-
-            if (lower.equals("goto") || lower.startsWith("goto ")) {
-                String[] coords = lower.equals("goto") ? new String[0] : lower.substring(5).trim().split("\\s+");
-                boolean validCoordinates = coords.length == 3;
-                if (validCoordinates) {
-                    try {
-                        Integer.parseInt(coords[0]);
-                        Integer.parseInt(coords[1]);
-                        Integer.parseInt(coords[2]);
-                    } catch (NumberFormatException invalid) {
-                        validCoordinates = false;
-                    }
-                }
-                if (!validCoordinates) {
-                    errors.add("Command " + (i + 1) + ": expected `goto X Y Z` with three whole numbers (example: `goto 10 64 -4`).");
-                    known = true;
-                } else {
-                    known = true;
-                }
-            }
-
-            if (!known) {
-                errors.add("Command " + (i + 1) + ": unknown command `" + node + "`. Use return home, wait, guard, goto X Y Z, find item:<item id>, pickup[:<item id>], take item, find entity:<name>, kill[:<name>], say:<text>, store chest, or drop item.");
-            }
-            if (lower.startsWith("say:") && lower.substring("say:".length()).trim().isEmpty()) {
-                errors.add("Command " + (i + 1) + ": SAY needs message text after the colon, for example `say:Hello there`.");
-            }
-            if (lower.equals("say") || lower.equals("say ")) {
-                errors.add("Command " + (i + 1) + ": use `say:<text>`, for example `say:Hello there`.");
-            }
-            if (lower.contains("<id>") || lower.contains("<name>") || lower.contains("<text>") || lower.contains("x y z")) {
-                errors.add("Command " + (i + 1) + ": replace the placeholder with a real item/entity name, message text, or three numeric coordinates.");
-            }
-        }
-        return errors;
+    private void applyStep() {
+        if (!replaceButton.active)
+            return;
+        List<String> nodes = new ArrayList<>(chain);
+        nodes.set(selected, stepBox.getValue().trim());
+        editChain(nodes, selected);
     }
 
-    private String validationMessage() {
-        List<String> errors = validationErrors();
-        if (errors.isEmpty()) {
-            return "Valid chain. SAY broadcasts the mob's text to nearby players; PICKUP and KILL can select the nearest eligible target.";
+    private boolean finishDraft() {
+        if (!hasStepDraft())
+            return true;
+        if (!replaceButton.active)
+            return false;
+        applyStep();
+        return true;
+    }
+
+    private void insert(Command command) {
+        if (!finishDraft())
+            return;
+        List<String> nodes = new ArrayList<>(chain);
+        int index = selected < 0 ? nodes.size() : selected + 1;
+        nodes.add(index, insertionExample(command));
+        editChain(nodes, index);
+    }
+
+    private String insertionExample(Command command) {
+        if ((command == Command.GOTO || command == Command.STORE_AT) && minecraft.player != null) {
+            var position = minecraft.player.blockPosition();
+            return command.syntax + " " + position.getX() + " " + position.getY() + " " + position.getZ();
         }
-        String first = errors.get(0);
-        return errors.size() == 1 ? first : first + "  (+" + (errors.size() - 1) + " more)";
+        return command.example();
+    }
+
+    private void move(int offset) {
+        if (!finishDraft() || selected < 0 || selected + offset < 0 || selected + offset >= chain.size())
+            return;
+        List<String> nodes = new ArrayList<>(chain);
+        int destination = selected + offset;
+        nodes.add(destination, nodes.remove(selected));
+        editChain(nodes, destination);
+    }
+
+    private void duplicate() {
+        if (!finishDraft() || selected < 0)
+            return;
+        List<String> nodes = new ArrayList<>(chain);
+        nodes.add(selected + 1, nodes.get(selected));
+        editChain(nodes, selected + 1);
+    }
+
+    private void remove() {
+        if (selected < 0)
+            return;
+        List<String> nodes = new ArrayList<>(chain);
+        nodes.remove(selected);
+        editChain(nodes, Math.min(selected, nodes.size() - 1));
+    }
+
+    private void undo() {
+        if (undo.isEmpty())
+            return;
+        sourceBox.setValue(undo.removeLast());
+        select(selected);
     }
 
     private void save() {
-        if (this.program == null) return;
-        autoFix();
-        List<String> errors = validationErrors();
-        if (!errors.isEmpty() && !nodes().isEmpty()) {
-            this.validation = errors.get(0) + " — use AUTO-FIX or correct the highlighted command.";
+        if (!finishDraft() || (problem != null && !source.equals(original)))
             return;
-        }
-        RequiemNetworking.sendHomunculusBrain(this.entityId, String.join("; ", nodes()));
-        Minecraft.getInstance().setScreen(null);
+        RequiemNetworking.sendHomunculusBrain(entityId, source);
+        onClose();
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        int left = left();
-        int centerY = this.height / 2;
-        int chainX = left;
-        int chainTop = chainTop();
-        int chainWidth = 210;
-        int rowHeight = 22;
-
-        if (mouseX >= chainX && mouseX <= chainX + chainWidth
-                && mouseY >= chainTop && mouseY <= chainTop + 6 * rowHeight) {
-            int row = (int) ((mouseY - chainTop) / rowHeight);
-            List<String> chain = nodes();
-            if (row < chain.size() && row < 6) {
-                this.selectedNode = row;
-                this.validation = validationMessage();
-                return true;
-            }
-        }
-
-        int paletteX = left + 230;
-        int paletteTop = chainTop;
-        int paletteWidth = 200;
-        if (mouseX >= paletteX && mouseX <= paletteX + paletteWidth
-                && mouseY >= paletteTop && mouseY <= paletteTop + 7 * rowHeight) {
-            int row = (int) ((mouseY - paletteTop) / rowHeight);
-            int column = mouseX < paletteX + paletteWidth / 2 ? 0 : 1;
-            int tile = row * 2 + column;
-            if (tile >= 0 && tile < PALETTE_COMMANDS.length) {
-                appendNode(PALETTE_COMMANDS[tile]);
-                return true;
-            }
-        }
-
-        int controlsY = controlsTop();
-        if (mouseY >= controlsY && mouseY <= controlsY + 24
-                && mouseX >= left && mouseX <= left + 430) {
-            int control = Math.min(4, Math.max(0, (int) ((mouseX - left) / (430.0 / 5.0))));
-            switch (control) {
-                case 0 -> moveSelected(-1);
-                case 1 -> moveSelected(1);
-                case 2 -> removeSelected();
-                case 3 -> autoFix();
-                case 4 -> setNodes(new ArrayList<>());
-                default -> { }
-            }
-            this.validation = validationMessage();
-            return true;
-        }
-
-        int saveY = controlsY + 29;
-        if (mouseX >= left && mouseX <= left + 430
-                && mouseY >= saveY && mouseY <= saveY + 27) {
-            save();
-            return true;
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
+    public boolean isPauseScreen() {
+        return false;
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ENTER && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
-            save();
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_DELETE && this.program != null) {
-            removeSelected();
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_UP && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
-            moveSelected(-1);
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_DOWN && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
-            moveSelected(1);
-            return true;
+        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+                save();
+                return true;
+            }
+            if (stepBox.isFocused() && hasStepDraft()) {
+                applyStep();
+                return true;
+            }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.fill(0, 0, this.width, this.height, 0xF0090D12);
-        int center = this.width / 2;
-        int left = left();
-        int chainTop = chainTop();
-        int rowHeight = 22;
-        int chainWidth = 210;
-        int paletteX = left + 230;
-
-        graphics.drawString(this.font, Component.literal("HOMUNCULUS — BRAIN / SOUL JIGSAW"), left, center - 153, 0xFFFFE5B4, false);
-        graphics.drawWordWrap(this.font, Component.literal("Use the command line, or click a palette entry to append it. Separate commands with ;. Examples: goto 10 64 -4, find item:minecraft:diamond, find entity:Chicken, kill:Zombie. Validation below explains mistakes; AUTO-FIX normalizes common forms."), left, center - 136, 430, 0xFFD4DDD8);
-
-        List<String> chain = nodes();
-        List<String> errors = validationErrors();
-        boolean valid = errors.isEmpty();
-        graphics.drawString(this.font, Component.literal("CONNECTED CHAIN (" + chain.size() + ")"), left, chainTop - 13, 0xFFC5D7D1, false);
-        graphics.drawString(this.font, Component.literal("BLOCK PALETTE"), paletteX, chainTop - 13, 0xFFC5D7D1, false);
-
-        for (int i = 0; i < 6; i++) {
-            int y = chainTop + i * rowHeight;
-            if (i < chain.size()) {
-                String label = (i + 1) + ". " + chain.get(i);
-                if (label.length() > 29) label = label.substring(0, 26) + "...";
-                boolean hovered = mouseX >= left && mouseX <= left + chainWidth && mouseY >= y && mouseY <= y + 20;
-                drawBox(graphics, left, y, left + chainWidth, y + 20,
-                    this.selectedNode == i || hovered, label);
-                if (i < chain.size() - 1) {
-                    graphics.fill(left + chainWidth / 2 - 1, y + 20, left + chainWidth / 2 + 1, y + rowHeight, 0xFF8FA89D);
+    public boolean mouseClicked(double x, double y, int button) {
+        if (button == 0 && y >= listTop && y < listBottom && x >= left && x < left + panelWidth) {
+            int row = (int) ((y - listTop) / ROW_HEIGHT);
+            if (x < split - 4 && chainOffset + row < chain.size()) {
+                if (finishDraft()) {
+                    select(chainOffset + row);
+                    setFocused(stepBox);
+                    stepBox.moveCursorToEnd(false);
                 }
-            } else {
-                graphics.fill(left, y, left + chainWidth, y + 20, 0xFF111617);
-                graphics.fill(left, y, left + chainWidth, y + 1, 0xFF303A3B);
+                return true;
+            }
+            if (x >= split + 5 && paletteOffset + row < palette.size()) {
+                insert(palette.get(paletteOffset + row));
+                return true;
             }
         }
-
-        for (int i = 0; i < 7; i++) {
-            int y = chainTop + i * rowHeight;
-            int paletteIndexLeft = i * 2;
-            int paletteIndexRight = paletteIndexLeft + 1;
-            int tileW = 97;
-            if (paletteIndexLeft < PALETTE_LABELS.length) {
-                int x1 = paletteX;
-                int x2 = paletteX + tileW;
-                boolean hovered = mouseX >= x1 && mouseX <= x2 && mouseY >= y && mouseY <= y + 20;
-                drawBox(graphics, x1, y, x2, y + 20, hovered, PALETTE_LABELS[paletteIndexLeft]);
-            }
-            if (paletteIndexRight < PALETTE_LABELS.length) {
-                int x1 = paletteX + 101;
-                int x2 = paletteX + 200;
-                boolean hovered = mouseX >= x1 && mouseX <= x2 && mouseY >= y && mouseY <= y + 20;
-                drawBox(graphics, x1, y, x2, y + 20, hovered, PALETTE_LABELS[paletteIndexRight]);
-            }
-        }
-
-        int controlsY = controlsTop();
-        String[] controls = {"UP", "DOWN", "REMOVE", "AUTO-FIX", "CLEAR"};
-        for (int i = 0; i < controls.length; i++) {
-            int x1 = left + (int) (i * (430.0 / controls.length));
-            int x2 = left + (int) ((i + 1) * (430.0 / controls.length));
-            boolean hovered = mouseX >= x1 && mouseX <= x2 && mouseY >= controlsY && mouseY <= controlsY + 24;
-            drawBox(graphics, x1, controlsY, x2, controlsY + 24, hovered, controls[i]);
-        }
-
-        int saveY = controlsY + 29;
-        boolean saveHovered = mouseX >= left && mouseX <= left + 430 && mouseY >= saveY && mouseY <= saveY + 27;
-        drawBox(graphics, left, saveY, left + 430, saveY + 27, saveHovered, "VALIDATE & SAVE BRAIN");
-
-        int validationColor = valid ? 0xFFB9E7B5 : 0xFFFF958A;
-        String displayValidation = this.validation == null || this.validation.isBlank() ? validationMessage() : this.validation;
-        if (displayValidation.length() > 86) displayValidation = displayValidation.substring(0, 83) + "...";
-        graphics.drawString(this.font, Component.literal(displayValidation), left, saveY + 33, validationColor, false);
-        graphics.drawString(this.font, Component.literal("Select a connected block to reorder or delete it. Ctrl+Enter saves; Ctrl+Arrow moves the selected block."), left, saveY + 46, 0xFF9BA9A6, false);
-
-        super.render(graphics, mouseX, mouseY, partialTick);
+        return super.mouseClicked(x, y, button);
     }
 
-    private void drawBox(GuiGraphics graphics, int left, int top, int right, int bottom, boolean hovered, String label) {
-        graphics.fill(left, top, right, bottom, hovered ? 0xFF41402E : 0xFF171B1C);
-        int border = hovered ? 0xFFFFE5B4 : 0xFF566462;
-        graphics.fill(left, top, right, top + 1, border);
-        graphics.fill(left, bottom - 1, right, bottom, border);
-        graphics.fill(left, top, left + 1, bottom, border);
-        graphics.fill(right - 1, top, right, bottom, border);
-        graphics.drawString(this.font, Component.literal(label), left + 3, top + (bottom - top - 8) / 2, 0xFFF1F2EC, false);
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (y < listTop || y >= listBottom || x < left || x >= left + panelWidth || vertical == 0) {
+            return super.mouseScrolled(x, y, horizontal, vertical);
+        }
+        int shift = vertical > 0 ? -2 : 2;
+        if (x < split)
+            chainOffset = Math.clamp(chainOffset + shift, 0, Math.max(0, chain.size() - rows));
+        else
+            paletteOffset = Math.clamp(paletteOffset + shift, 0, Math.max(0, palette.size() - rows));
+        return true;
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.fillGradient(0, 0, width, height, 0xFA141724, 0xFA211923);
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.fill(left, top + 21, left + panelWidth, top + 22, 0xFF6F5362);
+        graphics.drawString(font, title, left, top + 6, GOLD, false);
+        drawRight(graphics, text("characters", source.length(), HomunculusProgram.MAX_LENGTH), top + 6, MUTED);
+        int chainWidth = split - left - 5;
+        int paletteLeft = split + 5;
+        int paletteWidth = left + panelWidth - paletteLeft;
+        graphics.drawString(font, text("chain", chain.size()), left, top + 53, TEXT, false);
+        drawRight(graphics, text("palette", palette.size()), top + 51, TEXT);
+
+        Component hovered = null;
+        for (int row = 0; row < rows; row++) {
+            int y = listTop + row * ROW_HEIGHT;
+            int step = chainOffset + row;
+            if (step < chain.size()) {
+                boolean over = mouseX >= left && mouseX < left + chainWidth && mouseY >= y && mouseY < y + ROW_HEIGHT;
+                int accent = problem != null && problem.index() == step ? RED : step == selected ? GOLD : 0xFF627783;
+                renderRow(graphics, left, y, chainWidth, (step + 1) + "  " + chain.get(step), accent,
+                        over || step == selected);
+                if (over)
+                    hovered = Component.literal(chain.get(step));
+            }
+            int entry = paletteOffset + row;
+            if (entry < palette.size()) {
+                Command command = palette.get(entry);
+                boolean over = mouseX >= paletteLeft && mouseX < paletteLeft + paletteWidth && mouseY >= y
+                        && mouseY < y + ROW_HEIGHT;
+                int accent = switch (command.group) {
+                    case MOVEMENT -> 0xFF82B5C5;
+                    case ITEMS -> 0xFF97BE9E;
+                    case TARGETS -> 0xFFD9958D;
+                    case SIGNALS -> 0xFFCEAE75;
+                    case LOGIC -> 0xFFB9A2D4;
+                };
+                renderRow(graphics, paletteLeft, y, paletteWidth, commandName(command).getString(), accent, over);
+                if (over)
+                    hovered = Component.literal(insertionExample(command)).append("  ")
+                            .append(Component.translatable(command.key() + ".help"));
+            }
+        }
+        if (chain.isEmpty())
+            graphics.drawString(font, text("empty"), left + 4, listTop + 5, MUTED, false);
+        if (palette.isEmpty())
+            graphics.drawString(font, text("no_results"), paletteLeft + 4, listTop + 5, MUTED, false);
+        drawScrollbar(graphics, split - 4, chainOffset, chain.size());
+        drawScrollbar(graphics, left + panelWidth - 2, paletteOffset, palette.size());
+
+        Component status;
+        int statusColor;
+        if (hasStepDraft()) {
+            status = replaceButton.active ? text("draft") : text("invalid_step");
+            statusColor = replaceButton.active ? GOLD : RED;
+        } else if (problem != null) {
+            Component error = text("error." + problem.error().name().toLowerCase(Locale.ROOT));
+            status = problem.index() < 0 ? error : text("step_error", problem.index() + 1, error);
+            statusColor = RED;
+        } else {
+            status = chain.isEmpty() ? text("default_program") : text("valid");
+            statusColor = GREEN;
+        }
+        graphics.drawWordWrap(font, status, left, listBottom + 53, panelWidth, statusColor);
+        if (hovered != null)
+            graphics.renderTooltip(font, font.split(hovered, Math.min(280, panelWidth)), mouseX, mouseY);
+    }
+
+    private void drawRight(GuiGraphics graphics, Component message, int y, int color) {
+        graphics.drawString(font, message, left + panelWidth - font.width(message), y, color, false);
+    }
+
+    private void renderRow(GuiGraphics graphics, int x, int y, int w, String label, int accent, boolean highlight) {
+        graphics.fill(x, y, x + w, y + ROW_HEIGHT - 2, highlight ? 0xFF3C3346 : 0xFF292633);
+        graphics.fill(x, y, x + 2, y + ROW_HEIGHT - 2, accent);
+        graphics.drawString(font, font.plainSubstrByWidth(label, w - 10), x + 6, y + 5, TEXT, false);
+    }
+
+    private void drawScrollbar(GuiGraphics graphics, int x, int offset, int total) {
+        if (total <= rows)
+            return;
+        int height = listBottom - listTop - 2;
+        int grip = Math.max(4, height * rows / total);
+        int y = listTop + offset * (height - grip) / (total - rows);
+        graphics.fill(x, listTop, x + 2, listTop + height, 0xFF392F43);
+        graphics.fill(x, y, x + 2, y + grip, 0xFFB597BB);
     }
 }

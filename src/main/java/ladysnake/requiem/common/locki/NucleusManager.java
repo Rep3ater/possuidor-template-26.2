@@ -159,7 +159,7 @@ public final class NucleusManager {
         if (server == null) return;
         ServerPlayer phoenix = null;
         try { phoenix = server.getPlayerList().getPlayer(UUID.fromString(ownerString)); } catch (IllegalArgumentException ignored) { }
-        if (phoenix == null || phoenix.level().dimension() != NUCLEUS_DIMENSION) {
+        if (phoenix == null || phoenix.level().dimension() != NUCLEUS_DIMENSION || !PhenexAbilitySystem.isPhenex(phoenix)) {
             developer.getPersistentData().remove(PENDING_INVITE);
             developer.sendSystemMessage(Component.literal("That Nucleus encounter is no longer active."));
             return;
@@ -210,7 +210,7 @@ public final class NucleusManager {
         if (!entity.getPersistentData().getBoolean(BOSS_KEY)) return;
         Entity killer = event.getSource().getEntity();
         String owner = entity.getPersistentData().getString(BOSS_OWNER);
-        if (!(killer instanceof ServerPlayer phenex) || !PhenexAbilitySystem.isPhenex(phenex)
+        if (!(killer instanceof ServerPlayer phenex) || !PhenexAbilitySystem.hasPhenexTag(phenex)
                 || !phenex.getUUID().toString().equals(owner)) {
             return;
         }

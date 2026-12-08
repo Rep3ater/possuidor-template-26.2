@@ -101,6 +101,17 @@ public final class RequiemBlocks {
         CreativeModeTabs.FUNCTIONAL_BLOCKS,
         BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).strength(5.0F, 6.0F).lightLevel(state -> 7).noOcclusion()
     );
+    public static final DemonicBrainBlock DEMONIC_BRAIN = make(
+        DemonicBrainBlock::new,
+        "demonic_brain",
+        CreativeModeTabs.FUNCTIONAL_BLOCKS,
+        BlockBehaviour.Properties.ofFullCopy(Blocks.NETHER_WART_BLOCK).strength(1.5F, 1.5F).noOcclusion()
+    );
+    public static final SoulReactorBlock SOUL_REACTOR = makeWithoutItem(
+        SoulReactorBlock::new,
+        "soul_reactor",
+        BlockBehaviour.Properties.ofFullCopy(Blocks.TINTED_GLASS).lightLevel(state -> 7).noOcclusion()
+    );
 
     private static Block makeVariant(Block base, String id) {
         return make(Block::new, id, CreativeModeTabs.BUILDING_BLOCKS, BlockBehaviour.Properties.ofFullCopy(base));

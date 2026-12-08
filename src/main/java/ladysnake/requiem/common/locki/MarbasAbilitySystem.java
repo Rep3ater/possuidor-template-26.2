@@ -1,5 +1,8 @@
 package ladysnake.requiem.common.locki;
 
+import ladysnake.requiem.common.limiter.AbilityLimiters;
+import ladysnake.requiem.common.limiter.LimitedAbility;
+
 import ladysnake.requiem.common.item.RequiemItems;
 import ladysnake.requiem.common.entity.RequiemEntities;
 import ladysnake.requiem.common.entity.HomunculusEntity;
@@ -23,8 +26,11 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -55,12 +61,14 @@ public final class MarbasAbilitySystem {
     public static final String OWNER = "requiem:homunculus_owner";
     public static final String BERSERK = "requiem:suffering_berserk";
     private static final String NODE = "requiem:homunculus_node";
+    private static final String NODE_DEADLINE = "requiem:homunculus_node_deadline";
     private static final String TARGET_ID = "requiem:homunculus_target_id";
     private static final String STUN_UNTIL = "requiem:homunculus_stun_until";
     private static final String TRAITS = "requiem:homunculus_traits";
     private static final String EMBRYO_MARKER = "requiem:homunculus_embryo_marker";
     private static final String EMBRYO_STARTED_AT = "requiem:homunculus_embryo_started_at";
     private static final String EMBRYO_CLOCK_DAY_TIME = "requiem:homunculus_embryo_uses_day_time";
+    public static final String WHIP_FRENZY_UNTIL = "requiem:whip_frenzy_until";
     private static final long EMBRYO_GESTATION_TICKS = 3L * 24_000L;
 
     private MarbasAbilitySystem() {}
@@ -88,8 +96,18 @@ public final class MarbasAbilitySystem {
             damage - 1, false, false, true));
         return damage;
     }
+    private static final java.util.Map<ServerPlayer, Boolean> SYNCED_MARBAS = new java.util.WeakHashMap<>();
+    private static volatile boolean clientMarbas;
+
+    public static void setClientMarbas(boolean active) {
+        clientMarbas = active;
+    }
+
     public static boolean isMarbas(Player player) {
         if (player == null) return false;
+        if (player.level().isClientSide()) return clientMarbas;
+        if (!(player instanceof ServerPlayer serverPlayer)
+                || !AbilityLimiters.allows(serverPlayer, LimitedAbility.MARBAS_HOMUNCULI)) return false;
         for (String tag : player.getTags()) {
             if ("MARBAS".equalsIgnoreCase(tag)) return true;
         }
@@ -432,7 +450,8 @@ public final class MarbasAbilitySystem {
     }
 
     public static boolean onEntityInteract(Player player, Entity target, ItemStack held, boolean shift) {
-        if (!(player instanceof ServerPlayer serverPlayer) || !(player.level() instanceof ServerLevel level)) return false;
+        if (!(player instanceof ServerPlayer serverPlayer) || !(player.level() instanceof ServerLevel level)
+                || !isMarbas(player)) return false;
         // The suffering form is intentionally silent and has no right-click interaction/messages.
         if (target instanceof ImmortalHomunculusEntity) return false;
         if (shift && target instanceof Mob homunculus && isHomunculus(homunculus)
@@ -464,7 +483,6 @@ public final class MarbasAbilitySystem {
             serverPlayer.sendSystemMessage(Component.literal("The homunculus barters for gold."));
             return true;
         }
-        if (!isMarbas(player)) return false;
         if (held.is(RequiemItems.VESSEL_SHARD) && target instanceof Mob mob && isHomunculus(mob)) {
             long born = (mob.getPersistentData().contains(BORN_AT) ? mob.getPersistentData().getLong(BORN_AT) : level.getGameTime());
             int sleeps = (player.getPersistentData().contains("requiem:marbas_sleep_count") ? player.getPersistentData().getInt("requiem:marbas_sleep_count") : 0);
@@ -498,11 +516,14 @@ public final class MarbasAbilitySystem {
             CompoundTag bodyData = body.getPersistentData();
             bodyData.putString(BRAIN, stringOr(data, BRAIN, "return home"));
             bodyData.putInt(NODE, Math.max(0, (data.contains(NODE) ? data.getInt(NODE) : 0)));
+            bodyData.remove(NODE_DEADLINE);
+            bodyData.remove(TARGET_ID);
             if (isHomunculus(body)) {
                 // A native homunculus keeps its own body and traits; only its program changes.
                 bodyData.remove(TRANSFERRED_BRAIN);
             } else {
                 bodyData.putBoolean(TRANSFERRED_BRAIN, true);
+                bodyData.putString(OWNER, stringOr(data, OWNER, serverPlayer.getUUID().toString()));
                 bodyData.putString(HOME, stringOr(data, HOME, 
                     body.blockPosition().getX() + " " + body.blockPosition().getY() + " " + body.blockPosition().getZ()));
                 // A transplanted brain replaces behaviour, not the body's attributes or traits.
@@ -547,32 +568,54 @@ public final class MarbasAbilitySystem {
     }
 
     public static void applyBrainProgram(ServerPlayer player, int entityId, String program) {
+        if (!isMarbas(player)) return;
         Entity entity = player.level().getEntity(entityId);
         if (!(entity instanceof Mob mob) || !hasProgrammableBrain(mob)
                 || mob instanceof ImmortalHomunculusEntity || mob.distanceTo(player) > 12.0) {
             player.sendSystemMessage(Component.literal("The homunculus or brain-carrying body is unavailable or cannot use a programmable brain."));
             return;
         }
-        String safe = program == null ? "" : program.trim();
-        if (safe.length() > 1024) safe = safe.substring(0, 1024);
-        String normalized = safe.isBlank() ? "return home" : safe;
+        String source = program == null ? "" : program.trim();
         CompoundTag mobData = mob.getPersistentData();
         String previousProgram = stringOr(mobData, BRAIN, "return home");
-        if (normalized.equals(previousProgram)) {
+        if (source.equals(previousProgram)) {
             player.sendSystemMessage(Component.literal("The brain program is unchanged; its current task progress is preserved."));
             return;
         }
-        int previousNode = Math.max(0, (mobData.contains(NODE) ? mobData.getInt(NODE) : 0));
-        int newNodeCount = Math.max(1, normalized.split(";").length);
+        HomunculusProgram.Problem problem = HomunculusProgram.validate(source);
+        if (problem != null) {
+            player.sendSystemMessage(Component.translatable("gui.requiem.marbas.invalid",
+                Component.translatable("gui.requiem.marbas.error." + problem.error().name().toLowerCase(Locale.ROOT))));
+            return;
+        }
+        var nodes = HomunculusProgram.nodes(source);
+        String normalized = String.join("; ", nodes);
+        if (normalized.isEmpty()) normalized = HomunculusProgram.DEFAULT;
+        if (normalized.equals(String.join("; ", HomunculusProgram.nodes(previousProgram)))) {
+            player.sendSystemMessage(Component.literal("The brain program is unchanged; its current task progress is preserved."));
+            return;
+        }
+        if (normalized.length() > HomunculusProgram.MAX_LENGTH) normalized = String.join(";", nodes);
         mobData.putString(BRAIN, normalized);
-        mobData.putInt(NODE, Math.min(previousNode, newNodeCount - 1));
+        mobData.putInt(NODE, 0);
+        mobData.remove(NODE_DEADLINE);
+        mobData.remove(TARGET_ID);
+        mob.getNavigation().stop();
+        mob.setTarget(null);
         addBrainDamage(player, 1);
         player.sendSystemMessage(Component.literal("The homunculus brain/soul has been rewritten. You feel the process strain your own mind."));
     }
 
     /** Counts completed nights of actual sleep, rather than merely clicking a bed. */
     public static void onPlayerTick(ServerPlayer player) {
-        if (isMarbas(player)) {
+        boolean marbasNow = isMarbas(player);
+        Boolean previous = SYNCED_MARBAS.get(player);
+        if (previous == null || previous != marbasNow) {
+            SYNCED_MARBAS.put(player, marbasNow);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                player, new RequiemNetworking.MarbasStatePayload(marbasNow));
+        }
+        if (marbasNow) {
             int damage = getBrainDamage(player);
             if (damage > 0) {
                 var current = player.getEffect(ladysnake.requiem.common.entity.effect.RequiemStatusEffects.BRAIN_DAMAGE);
@@ -639,10 +682,22 @@ public final class MarbasAbilitySystem {
                         tickBerserk(level, mob, now);
                     } else {
                         runBrain(level, mob, now);
+                        if (now < mob.getPersistentData().getLong(WHIP_FRENZY_UNTIL)) {
+                            runBrain(level, mob, now);
+                            runBrain(level, mob, now);
+                            if (now % 6L == 0L) {
+                                level.sendParticles(ParticleTypes.FLAME, mob.getX(), mob.getY() + 0.3D, mob.getZ(),
+                                    2, 0.18D, 0.1D, 0.18D, 0.01D);
+                            }
+                        }
                     }
                 } else {
                     // A transplanted brain runs the command program only; no homunculus traits or stats are copied.
                     runBrain(level, mob, now);
+                    if (now < mob.getPersistentData().getLong(WHIP_FRENZY_UNTIL)) {
+                        runBrain(level, mob, now);
+                        runBrain(level, mob, now);
+                    }
                 }
             } catch (RuntimeException ignored) {
                 // Bad user-authored node text must never crash the server tick.
@@ -660,6 +715,38 @@ public final class MarbasAbilitySystem {
 
     private static boolean hasProgrammableBrain(Mob mob) {
         return isHomunculus(mob) || hasTransferredBrain(mob);
+    }
+
+    public static boolean isWhippableHomunculus(Entity entity) {
+        if (entity == null || !entity.isAlive()) return false;
+        if (entity instanceof ladysnake.requiem.common.entity.HomunculusEntity
+                || entity instanceof ImmortalHomunculusEntity) {
+            return true;
+        }
+        return entity instanceof Mob mob && hasProgrammableBrain(mob);
+    }
+
+    /** Spurs a Homunculus into rapid execution and movement after a Whip snap. */
+    public static void applyWhipFrenzy(LivingEntity entity, ServerLevel level, long now) {
+        if (!(entity instanceof Mob mob) || !mob.isAlive()) return;
+        long prevUntil = mob.getPersistentData().getLong(WHIP_FRENZY_UNTIL);
+        long nextUntil = Math.min(now + 20L * 40L, Math.max(now, prevUntil) + 20L * 20L);
+        mob.getPersistentData().putLong(WHIP_FRENZY_UNTIL, nextUntil);
+
+        int remaining = (int) Math.max(200L, nextUntil - now);
+        mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+            net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, remaining, 2, false, true, true));
+        mob.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+            net.minecraft.world.effect.MobEffects.DIG_SPEED, remaining, 2, false, true, true));
+
+        if (mob instanceof ladysnake.requiem.common.entity.HomunculusEntity hMob && hMob.isBaby()) {
+            hMob.ageUp(90, true);
+        }
+
+        level.sendParticles(ParticleTypes.CRIT, mob.getX(), mob.getY() + mob.getBbHeight() * 0.65D, mob.getZ(),
+            10, 0.25D, 0.25D, 0.25D, 0.08D);
+        level.sendParticles(ParticleTypes.FLAME, mob.getX(), mob.getY() + mob.getBbHeight() * 0.5D, mob.getZ(),
+            8, 0.2D, 0.2D, 0.2D, 0.03D);
     }
 
     /** Disable the target body's ordinary and previously injected goals without changing attributes. */
@@ -705,9 +792,10 @@ public final class MarbasAbilitySystem {
         String rawCommand = nodes[node].trim();
         String command = rawCommand.toLowerCase(Locale.ROOT);
         if (command.isBlank()) { nextNode(mob, nodes.length); return; }
+        HomunculusProgram.Step step = HomunculusProgram.parse(rawCommand);
+        if (HomunculusProgram.canRun(step) && runExpandedStep(level, mob, now, node, nodes.length, step)) return;
         if (command.startsWith("say:") || command.startsWith("say ")) {
-            int separator = rawCommand.indexOf(':') >= 0 ? rawCommand.indexOf(':') : rawCommand.indexOf(' ');
-            String message = separator >= 0 ? rawCommand.substring(separator + 1).trim() : "";
+            String message = rawCommand.substring("say".length() + 1).trim();
             if (message.isBlank()) {
                 nextNode(mob, nodes.length);
                 return;
@@ -736,7 +824,7 @@ public final class MarbasAbilitySystem {
             if (mob.distanceToSqr(xyz[0] + 0.5, xyz[1], xyz[2] + 0.5) < 4.0) nextNode(mob, nodes.length);
             return;
         }
-        if (command.equals("return home") || command.equals("home")) {
+        if (command.equals("return home") || command.equals("home") || command.equals("go home")) {
             int[] xyz = parseXYZ((mob.getPersistentData().getString(HOME).isEmpty() ? "0 64 0" : mob.getPersistentData().getString(HOME)));
             if (xyz == null) { nextNode(mob, nodes.length); return; }
             mob.getNavigation().moveTo(xyz[0] + 0.5, xyz[1], xyz[2] + 0.5, 1.0);
@@ -744,10 +832,9 @@ public final class MarbasAbilitySystem {
             return;
         }
         if (command.startsWith("find item")) {
-            String filter = command.contains(":") ? command.substring(command.indexOf(':') + 1).trim() : "";
+            String filter = step == null ? "" : step.argument();
             ItemEntity item = level.getEntitiesOfClass(ItemEntity.class, mob.getBoundingBox().inflate(18.0), e -> !e.getItem().isEmpty()
-                && (filter.isBlank() || BuiltInRegistries.ITEM.getKey(e.getItem().getItem()).toString().equalsIgnoreCase(filter)
-                    || e.getItem().getHoverName().getString().equalsIgnoreCase(filter))).stream()
+                && (filter.isBlank() || matchesItemFilter(e.getItem(), filter))).stream()
                 .min((a, b) -> Double.compare(a.distanceToSqr(mob), b.distanceToSqr(mob))).orElse(null);
             if (item == null) { mob.getNavigation().stop(); return; }
             mob.getPersistentData().putInt(TARGET_ID, item.getId());
@@ -807,10 +894,9 @@ public final class MarbasAbilitySystem {
             return;
         }
         if (command.startsWith("find entity")) {
-            String targetName = command.contains(":") ? command.substring(command.indexOf(':') + 1).trim()
-                : (command.startsWith("find entity ") ? command.substring("find entity ".length()).trim() : "");
+            String targetName = step == null ? "" : step.argument();
             LivingEntity target = level.getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(24.0), e -> e != mob && !e.isDeadOrDying()
-                && (targetName.isBlank() || e.getName().getString().equalsIgnoreCase(targetName))).stream()
+                && (targetName.isBlank() || matchesEntityFilter(e, targetName))).stream()
                 .min((a, b) -> Double.compare(a.distanceToSqr(mob), b.distanceToSqr(mob))).orElse(null);
             if (target == null) { mob.getNavigation().stop(); return; }
             mob.getPersistentData().putInt(TARGET_ID, target.getId());
@@ -846,6 +932,188 @@ public final class MarbasAbilitySystem {
         nextNode(mob, nodes.length);
     }
 
+    private static boolean runExpandedStep(ServerLevel level, Mob mob, long now, int node, int count,
+                                           HomunculusProgram.Step step) {
+        CompoundTag data = mob.getPersistentData();
+        String argument = step.argument();
+        switch (step.command()) {
+            case SET_HOME -> {
+                BlockPos pos = mob.blockPosition();
+                data.putString(HOME, pos.getX() + " " + pos.getY() + " " + pos.getZ());
+            }
+            case FOLLOW_OWNER -> {
+                ServerPlayer owner = brainOwner(level, data);
+                if (!approachBrainTarget(mob, owner, now, 9.0)) return true;
+            }
+            case APPROACH -> {
+                if (!approachBrainTarget(mob, brainTarget(level, mob), now, 4.0)) return true;
+            }
+            case BACK_AWAY -> {
+                Entity target = brainTarget(level, mob);
+                if (target instanceof LivingEntity && mob instanceof PathfinderMob pathfinder) {
+                    if (!data.contains(NODE_DEADLINE)) {
+                        Vec3 retreat = DefaultRandomPos.getPosAway(pathfinder, 8, 4, target.position());
+                        if (retreat == null || !mob.getNavigation().moveTo(retreat.x, retreat.y, retreat.z, 1.1)) break;
+                        data.putLong(NODE_DEADLINE, now + 100);
+                    }
+                    if (!mob.getNavigation().isDone() && now < data.getLong(NODE_DEADLINE)) return true;
+                    mob.getNavigation().stop();
+                }
+            }
+            case WAIT_FOR, WATCH -> {
+                mob.getNavigation().stop();
+                Entity target = step.command() == HomunculusProgram.Command.WATCH ? brainTarget(level, mob) : null;
+                if (step.command() == HomunculusProgram.Command.WATCH && target == null) break;
+                if (target != null) mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+                if (!data.contains(NODE_DEADLINE)) data.putLong(NODE_DEADLINE, now + 20L * Integer.parseInt(argument));
+                if (now < data.getLong(NODE_DEADLINE)) return true;
+            }
+            case SWAP_HANDS -> {
+                ItemStack main = mob.getMainHandItem();
+                ItemStack offhand = mob.getOffhandItem();
+                mob.setItemSlot(EquipmentSlot.MAINHAND, offhand.copy());
+                mob.setItemSlot(EquipmentSlot.OFFHAND, main.copy());
+            }
+            case STORE_AT -> {
+                if (!storeAt(level, mob, now, argument)) return true;
+            }
+            case FIND_HOSTILE -> {
+                LivingEntity hostile = level.getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(18.0),
+                    candidate -> candidate instanceof Enemy && candidate != mob && candidate.isAlive()
+                        && !mob.isAlliedTo(candidate) && mob.distanceToSqr(candidate) <= 18.0 * 18.0)
+                    .stream().min(java.util.Comparator.comparingDouble(mob::distanceToSqr)).orElse(null);
+                if (hostile == null) data.remove(TARGET_ID);
+                else data.putInt(TARGET_ID, hostile.getId());
+            }
+            case CLEAR_TARGET -> {
+                data.remove(TARGET_ID);
+                mob.setTarget(null);
+                mob.getNavigation().stop();
+            }
+            case STRIKE -> {
+                if (brainTarget(level, mob) instanceof LivingEntity target && mob.canAttack(target)
+                        && !mob.isAlliedTo(target)
+                        && !(target instanceof Player player && (player.isCreative() || player.isSpectator()
+                            || player.getStringUUID().equals(data.getString(OWNER))))) {
+                    if (!approachBrainTarget(mob, target, now, 3.0)) return true;
+                    if (mob.distanceToSqr(target) <= 3.0 && mob.hasLineOfSight(target)) {
+                        if (now < data.getLong(ATTACK_COOLDOWN_UNTIL)) return true;
+                        float damage = bodyAttackDamage(mob);
+                        if (damage > 0) target.hurt(level.damageSources().mobAttack(mob), damage);
+                        data.putLong(ATTACK_COOLDOWN_UNTIL, now + 20);
+                    }
+                }
+            }
+            case ALERT, REPORT, PING -> sendBrainSignal(level, mob, now, step);
+            case RESTART -> {
+                setBrainNode(mob, 0);
+                return true;
+            }
+            case IF_HOLDING, IF_EMPTY, IF_TARGET, IF_NO_TARGET, IF_HEALTH, IF_OWNER_NEAR, IF_DAY, IF_NIGHT, IF_RAIN,
+                    IF_HURT -> {
+                boolean passed = brainCondition(level, mob, step);
+                setBrainNode(mob, HomunculusProgram.nextIndex(node, count, !passed && node + 1 < count));
+                return true;
+            }
+            default -> { return false; }
+        }
+        setBrainNode(mob, HomunculusProgram.nextIndex(node, count, false));
+        return true;
+    }
+
+    private static boolean approachBrainTarget(Mob mob, Entity target, long now, double distanceSquared) {
+        CompoundTag data = mob.getPersistentData();
+        if (target == null || mob.distanceToSqr(target) <= distanceSquared || mob.distanceToSqr(target) > 32.0 * 32.0
+                || (data.contains(NODE_DEADLINE) && now >= data.getLong(NODE_DEADLINE))) {
+            mob.getNavigation().stop();
+            return true;
+        }
+        if (!data.contains(NODE_DEADLINE)) {
+            data.putLong(NODE_DEADLINE, now + 200);
+            mob.getNavigation().moveTo(target, 1.0);
+        } else if (now % 10 == 0) {
+            mob.getNavigation().moveTo(target, 1.0);
+        }
+        return false;
+    }
+
+    private static boolean storeAt(ServerLevel level, Mob mob, long now, String coordinates) {
+        if (mob.getMainHandItem().isEmpty()) return true;
+        int[] xyz = parseXYZ(coordinates);
+        BlockPos pos = new BlockPos(xyz[0], xyz[1], xyz[2]);
+        double distance = mob.distanceToSqr(Vec3.atCenterOf(pos));
+        if (distance > 32.0 * 32.0 || !level.hasChunkAt(pos) || !level.getWorldBorder().isWithinBounds(pos)
+                || !(level.getBlockEntity(pos) instanceof Container container)) return true;
+        if (distance <= 9.0) {
+            mob.getNavigation().stop();
+            mob.setItemSlot(EquipmentSlot.MAINHAND, insertIntoContainer(container, mob.getMainHandItem()));
+            return true;
+        }
+        CompoundTag data = mob.getPersistentData();
+        if (data.contains(NODE_DEADLINE) && now >= data.getLong(NODE_DEADLINE)) {
+            mob.getNavigation().stop();
+            return true;
+        }
+        if (!data.contains(NODE_DEADLINE)) {
+            if (!mob.getNavigation().moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 1.0)) return true;
+            data.putLong(NODE_DEADLINE, now + 200);
+        }
+        return false;
+    }
+
+    private static Entity brainTarget(ServerLevel level, Mob mob) {
+        CompoundTag data = mob.getPersistentData();
+        Entity target = data.contains(TARGET_ID) ? level.getEntity(data.getInt(TARGET_ID)) : null;
+        return target != null && target != mob && target.isAlive() && mob.distanceToSqr(target) <= 32.0 * 32.0
+            ? target : null;
+    }
+
+    private static ServerPlayer brainOwner(ServerLevel level, CompoundTag data) {
+        String owner = data.getString(OWNER);
+        return owner.isEmpty() ? null : level.players().stream()
+            .filter(player -> player.getStringUUID().equals(owner)).findFirst().orElse(null);
+    }
+
+    private static boolean brainCondition(ServerLevel level, Mob mob, HomunculusProgram.Step step) {
+        return switch (step.command()) {
+            case IF_HOLDING -> !mob.getMainHandItem().isEmpty()
+                && (step.argument().isEmpty() || matchesItemFilter(mob.getMainHandItem(), step.argument()));
+            case IF_EMPTY -> mob.getMainHandItem().isEmpty();
+            case IF_TARGET -> brainTarget(level, mob) != null;
+            case IF_NO_TARGET -> brainTarget(level, mob) == null;
+            case IF_HEALTH -> mob.getHealth() * 100.0F < mob.getMaxHealth() * Integer.parseInt(step.argument());
+            case IF_OWNER_NEAR -> {
+                ServerPlayer owner = brainOwner(level, mob.getPersistentData());
+                yield owner != null && mob.distanceToSqr(owner) <= 12.0 * 12.0;
+            }
+            case IF_DAY -> level.isDay();
+            case IF_NIGHT -> level.isNight();
+            case IF_RAIN -> level.isRainingAt(mob.blockPosition());
+            case IF_HURT -> mob.getHealth() < mob.getMaxHealth();
+            default -> false;
+        };
+    }
+
+    private static void sendBrainSignal(ServerLevel level, Mob mob, long now, HomunculusProgram.Step step) {
+        CompoundTag data = mob.getPersistentData();
+        if (now < data.getLong(SAY_COOLDOWN_UNTIL)) return;
+        if (step.command() == HomunculusProgram.Command.PING) {
+            level.sendParticles(ParticleTypes.NOTE, mob.getX(), mob.getEyeY() + 0.3, mob.getZ(), 4,
+                0.2, 0.08, 0.2, 0);
+            level.playSound(null, mob.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.NEUTRAL, 0.6F, 1.5F);
+        } else {
+            ServerPlayer owner = brainOwner(level, data);
+            if (owner == null) return;
+            BlockPos pos = mob.blockPosition();
+            Component message = step.command() == HomunculusProgram.Command.REPORT
+                ? Component.translatable("gui.requiem.marbas.report", mob.getDisplayName(),
+                    Math.round(mob.getHealth()), Math.round(mob.getMaxHealth()), pos.getX(), pos.getY(), pos.getZ())
+                : Component.translatable("gui.requiem.marbas.alert", mob.getDisplayName(), step.argument());
+            owner.sendSystemMessage(message);
+        }
+        data.putLong(SAY_COOLDOWN_UNTIL, now + 100);
+    }
+
     private static boolean matchesItemFilter(ItemStack stack, String filter) {
         String normalized = filter.toLowerCase(Locale.ROOT);
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase(Locale.ROOT);
@@ -861,10 +1129,7 @@ public final class MarbasAbilitySystem {
     }
 
     private static int[] parseXYZ(String text) {
-        String[] p = text.trim().split("\\s+");
-        if (p.length != 3) return null;
-        try { return new int[] {Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])}; }
-        catch (NumberFormatException ignored) { return null; }
+        return HomunculusProgram.coordinates(text);
     }
 
     /** Inserts a stack into the first empty container slots using the 26.2 Container API.
@@ -901,7 +1166,12 @@ public final class MarbasAbilitySystem {
 
     private static void nextNode(Mob mob, int nodeCount) {
         int current = (mob.getPersistentData().contains(NODE) ? mob.getPersistentData().getInt(NODE) : 0);
-        mob.getPersistentData().putInt(NODE, (current + 1) % Math.max(1, nodeCount));
+        setBrainNode(mob, HomunculusProgram.nextIndex(Math.max(0, current), Math.max(1, nodeCount), false));
+    }
+
+    private static void setBrainNode(Mob mob, int node) {
+        mob.getPersistentData().putInt(NODE, node);
+        mob.getPersistentData().remove(NODE_DEADLINE);
     }
 
     private static void tickBerserk(ServerLevel level, Mob mob, long now) {

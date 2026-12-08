@@ -7,9 +7,9 @@
     "BOB"
   ],
   "key": {
-    "B": "minecraft:basalt",
-    "O": "minecraft:obsidian",
-    "S": "requiem:filled_soul_vessel"
+    "B": {"item": "minecraft:basalt"},
+    "O": {"item": "minecraft:obsidian"},
+    "S": {"item": "requiem:filled_soul_vessel"}
   },
   "result": {
     "id": "requiem:tachylite/tachylite",

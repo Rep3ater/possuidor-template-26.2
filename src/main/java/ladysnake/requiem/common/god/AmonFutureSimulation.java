@@ -3,6 +3,8 @@ package ladysnake.requiem.common.god;
 import ladysnake.requiem.Requiem;
 import ladysnake.requiem.common.entity.RequiemEntities;
 import ladysnake.requiem.common.ghost.ParmenidesProjectionEntity;
+import ladysnake.requiem.common.locki.PlayerOrbitingSoulManager;
+import ladysnake.requiem.common.locki.PlayerOrbitingSoulManager.PlayerSoulSnapshot;
 import ladysnake.requiem.common.network.RequiemNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -15,6 +17,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.ai.Brain;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -31,10 +39,13 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -56,6 +67,8 @@ public final class AmonFutureSimulation {
         "amon_sector", Comparator.comparingLong(ChunkPos::toLong), SECTOR_TICKET_TTL_TICKS);
     private static final Set<Integer> ACTIVE_SECTORS = new HashSet<>();
     private static final Map<ResourceKey<Level>, Set<Integer>> BLOCKED_SECTORS = new HashMap<>();
+    private static final Map<UUID, PlayerSoulSnapshot> SAVED_SOULS = new HashMap<>();
+    private static final Map<UUID, List<UUID>> REAL_AGGRO_MOBS = new HashMap<>();
 
     private AmonFutureSimulation() { }
 
@@ -120,6 +133,8 @@ public final class AmonFutureSimulation {
         session.putInt("oz", offsetZ);
 
         try {
+            SAVED_SOULS.put(player.getUUID(), PlayerOrbitingSoulManager.capturePlayerSnapshot(player));
+            REAL_AGGRO_MOBS.put(player.getUUID(), capturePlayerAggressors(level, player, origin));
             copyRegion(level, origin, offsetX, offsetY, offsetZ);
             copyEntities(level, origin, offsetX, offsetY, offsetZ);
             buildBoundary(level, center);
@@ -135,6 +150,8 @@ public final class AmonFutureSimulation {
             if (isActive(player)) {
                 finishSession(player, session);
             } else {
+                SAVED_SOULS.remove(player.getUUID());
+                REAL_AGGRO_MOBS.remove(player.getUUID());
                 clearSector(level, center);
                 ACTIVE_SECTORS.remove(sector);
             }
@@ -171,6 +188,8 @@ public final class AmonFutureSimulation {
 
     static void copyEntities(ServerLevel level, BlockPos origin, int offsetX, int offsetY, int offsetZ) {
         AABB box = new AABB(origin).inflate(RADIUS);
+        List<Entity> originals = new ArrayList<>();
+        Map<UUID, Entity> originalToCopy = new HashMap<>();
         for (Entity original : level.getEntitiesOfClass(Entity.class, box,
                 entity -> !(entity instanceof Player) && !entity.isPassenger()
                     && entity.getPassengers().isEmpty() && isSimulatable(entity))) {
@@ -185,7 +204,115 @@ public final class AmonFutureSimulation {
             copy.setUUID(UUID.randomUUID());
             copy.moveTo(original.getX() + offsetX, original.getY() + offsetY, original.getZ() + offsetZ,
                 original.getYRot(), original.getXRot());
-            level.addFreshEntity(copy);
+            if (level.addFreshEntity(copy)) {
+                originals.add(original);
+                originalToCopy.put(original.getUUID(), copy);
+            }
+        }
+        for (Entity original : originals) {
+            if (!(original instanceof LivingEntity origLiving)
+                    || !(originalToCopy.get(original.getUUID()) instanceof LivingEntity copyLiving)) {
+                continue;
+            }
+            copyAggressionMemory(origLiving, copyLiving, originalToCopy);
+        }
+    }
+
+    private static void copyAggressionMemory(LivingEntity orig, LivingEntity copy, Map<UUID, Entity> originalToCopy) {
+        if (orig instanceof Mob origMob && copy instanceof Mob copyMob) {
+            LivingEntity target = remapLiving(origMob.getTarget(), originalToCopy);
+            if (target != null) copyMob.setTarget(target);
+            copyMob.setAggressive(origMob.isAggressive());
+        }
+        LivingEntity hurtBy = remapLiving(orig.getLastHurtByMob(), originalToCopy);
+        if (hurtBy != null) copy.setLastHurtByMob(hurtBy);
+        if (orig instanceof NeutralMob origNeutral && copy instanceof NeutralMob copyNeutral) {
+            copyNeutral.setRemainingPersistentAngerTime(origNeutral.getRemainingPersistentAngerTime());
+            UUID angerTarget = origNeutral.getPersistentAngerTarget();
+            if (angerTarget != null) {
+                Entity mapped = originalToCopy.get(angerTarget);
+                copyNeutral.setPersistentAngerTarget(mapped != null ? mapped.getUUID() : angerTarget);
+            }
+        }
+        Brain<?> origBrain = orig.getBrain();
+        Brain<?> copyBrain = copy.getBrain();
+        if (origBrain.checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.VALUE_PRESENT)
+                && copyBrain.checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED)) {
+            LivingEntity target = remapLiving(origBrain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null), originalToCopy);
+            if (target != null) {
+                long expiry = origBrain.getTimeUntilExpiry(MemoryModuleType.ATTACK_TARGET);
+                if (expiry > 0L && expiry < Long.MAX_VALUE / 2L) copyBrain.setMemoryWithExpiry(MemoryModuleType.ATTACK_TARGET, target, expiry);
+                else copyBrain.setMemory(MemoryModuleType.ATTACK_TARGET, target);
+            }
+        }
+        if (origBrain.checkMemory(MemoryModuleType.HURT_BY_ENTITY, MemoryStatus.VALUE_PRESENT)
+                && copyBrain.checkMemory(MemoryModuleType.HURT_BY_ENTITY, MemoryStatus.REGISTERED)) {
+            LivingEntity hurtByEntity = remapLiving(origBrain.getMemory(MemoryModuleType.HURT_BY_ENTITY).orElse(null), originalToCopy);
+            if (hurtByEntity != null) {
+                long expiry = origBrain.getTimeUntilExpiry(MemoryModuleType.HURT_BY_ENTITY);
+                if (expiry > 0L && expiry < Long.MAX_VALUE / 2L) copyBrain.setMemoryWithExpiry(MemoryModuleType.HURT_BY_ENTITY, hurtByEntity, expiry);
+                else copyBrain.setMemory(MemoryModuleType.HURT_BY_ENTITY, hurtByEntity);
+            }
+        }
+        if (origBrain.checkMemory(MemoryModuleType.ANGRY_AT, MemoryStatus.VALUE_PRESENT)
+                && copyBrain.checkMemory(MemoryModuleType.ANGRY_AT, MemoryStatus.REGISTERED)) {
+            UUID angryAt = origBrain.getMemory(MemoryModuleType.ANGRY_AT).orElse(null);
+            if (angryAt != null) {
+                Entity mapped = originalToCopy.get(angryAt);
+                UUID resolved = mapped != null ? mapped.getUUID() : angryAt;
+                long expiry = origBrain.getTimeUntilExpiry(MemoryModuleType.ANGRY_AT);
+                if (expiry > 0L && expiry < Long.MAX_VALUE / 2L) copyBrain.setMemoryWithExpiry(MemoryModuleType.ANGRY_AT, resolved, expiry);
+                else copyBrain.setMemory(MemoryModuleType.ANGRY_AT, resolved);
+            }
+        }
+        if (origBrain.checkMemory(MemoryModuleType.AVOID_TARGET, MemoryStatus.VALUE_PRESENT)
+                && copyBrain.checkMemory(MemoryModuleType.AVOID_TARGET, MemoryStatus.REGISTERED)) {
+            LivingEntity avoid = remapLiving(origBrain.getMemory(MemoryModuleType.AVOID_TARGET).orElse(null), originalToCopy);
+            if (avoid != null) {
+                long expiry = origBrain.getTimeUntilExpiry(MemoryModuleType.AVOID_TARGET);
+                if (expiry > 0L && expiry < Long.MAX_VALUE / 2L) copyBrain.setMemoryWithExpiry(MemoryModuleType.AVOID_TARGET, avoid, expiry);
+                else copyBrain.setMemory(MemoryModuleType.AVOID_TARGET, avoid);
+            }
+        }
+    }
+
+    private static @Nullable LivingEntity remapLiving(@Nullable LivingEntity original, Map<UUID, Entity> originalToCopy) {
+        if (original == null) return null;
+        if (original instanceof Player) return original;
+        Entity mapped = originalToCopy.get(original.getUUID());
+        return mapped instanceof LivingEntity living ? living : null;
+    }
+
+    static List<UUID> capturePlayerAggressors(ServerLevel level, ServerPlayer player, BlockPos origin) {
+        List<UUID> ids = new ArrayList<>();
+        UUID playerId = player.getUUID();
+        AABB search = new AABB(origin).inflate(RADIUS * 2.0D);
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, search, Mob::isAlive)) {
+            boolean targeting = mob.getTarget() == player
+                || mob.getLastHurtByMob() == player
+                || (mob instanceof NeutralMob neutral && playerId.equals(neutral.getPersistentAngerTarget()))
+                || (mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.VALUE_PRESENT)
+                    && mob.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null) == player);
+            if (targeting) ids.add(mob.getUUID());
+        }
+        return ids;
+    }
+
+    static void restorePlayerAggressors(ServerLevel level, ServerPlayer player, @Nullable List<UUID> mobIds) {
+        if (level == null || player == null || mobIds == null || mobIds.isEmpty()) return;
+        for (UUID id : mobIds) {
+            Entity e = level.getEntity(id);
+            if (!(e instanceof Mob mob) || !mob.isAlive()) continue;
+            if (mob.getTarget() == null) {
+                mob.setTarget(player);
+            }
+            if (mob instanceof NeutralMob neutral && neutral.getPersistentAngerTarget() == null && neutral.getRemainingPersistentAngerTime() > 0) {
+                neutral.setPersistentAngerTarget(player.getUUID());
+            }
+            if (mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED)
+                    && !mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.VALUE_PRESENT)) {
+                mob.getBrain().setMemory(MemoryModuleType.ATTACK_TARGET, player);
+            }
         }
     }
 
@@ -415,11 +542,18 @@ public final class AmonFutureSimulation {
             Requiem.LOGGER.error("Could not restore Amon's player snapshot for {}", player.getGameProfile().getName(), failure);
         }
         try {
+            PlayerSoulSnapshot savedSouls = SAVED_SOULS.remove(player.getUUID());
+            if (savedSouls != null) {
+                PlayerOrbitingSoulManager.applySnapshot(server, player.getUUID(), savedSouls);
+            }
             player.teleportTo(level, player.getX(), player.getY(), player.getZ(),
                 Set.of(), session.getFloat("yaw"), session.getFloat("pitch"));
+            restorePlayerAggressors(level, player, REAL_AGGRO_MOBS.remove(player.getUUID()));
         } catch (Throwable failure) {
             Requiem.LOGGER.error("Could not return Amon to the saved position for {}", player.getGameProfile().getName(), failure);
         } finally {
+            SAVED_SOULS.remove(player.getUUID());
+            REAL_AGGRO_MOBS.remove(player.getUUID());
             ACTIVE_SECTORS.remove(session.getInt("sector"));
             player.getPersistentData().remove(ACTIVE);
             player.getPersistentData().remove(SESSION);
@@ -476,6 +610,8 @@ public final class AmonFutureSimulation {
     public static void onLogout(ServerPlayer player) {
         AmonPresentConstruction.onLogout(player);
         if (!isActive(player)) return;
+        SAVED_SOULS.remove(player.getUUID());
+        REAL_AGGRO_MOBS.remove(player.getUUID());
         CompoundTag session = player.getPersistentData().getCompound(SESSION).copy();
         ServerLevel level = player.getServer().getLevel(dimension(session));
         if (level != null) {

@@ -1,0 +1,6 @@
+{
+  "name": "Tags de registro",
+  "description": "Tags de blocos, itens e tipos de dano para quem monta ou mantém um modpack.",
+  "icon": "minecraft:writable_book",
+  "sortnum": 2
+}

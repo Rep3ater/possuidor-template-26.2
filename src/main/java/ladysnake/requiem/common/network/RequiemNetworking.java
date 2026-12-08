@@ -77,6 +77,7 @@ public final class RequiemNetworking {
     public static final ResourceLocation SHELL_PROFILE_SYNC = Requiem.id("shell_profile_sync");
     public static final ResourceLocation LOCKI_STATE = Requiem.id("locki_state");
     public static final ResourceLocation HOMUNCULUS_BRAIN_OPEN = Requiem.id("homunculus_brain_open");
+    public static final ResourceLocation MARBAS_STATE = Requiem.id("marbas_state");
     public static final ResourceLocation PARMENIDES_SWITCH = Requiem.id("parmenides_switch");
     public static final ResourceLocation PARMENIDES_STATE = Requiem.id("parmenides_state");
     public static final ResourceLocation OUT_OF_BODY_BODY = Requiem.id("out_of_body_body");
@@ -91,6 +92,17 @@ public final class RequiemNetworking {
     public static final ResourceLocation AMON_SIMULATION_STATE = Requiem.id("amon_simulation_state");
     public static final ResourceLocation GOD_DUST_TRANSITION = Requiem.id("god_dust_transition");
     public static final ResourceLocation HAURES_DIMENSION_GUI_OPEN = Requiem.id("haures_dimension_gui_open");
+    public static final ResourceLocation BRAIN_MAZE_OPEN = Requiem.id("brain_maze_open");
+    public static final ResourceLocation BRAIN_MAZE_COMPLETE = Requiem.id("brain_maze_complete");
+    public static final ResourceLocation BRAIN_ITEM_PUNCH = Requiem.id("brain_item_punch");
+    public static final ResourceLocation ORBITING_SOULS_SYNC = Requiem.id("orbiting_souls_sync");
+    public static final ResourceLocation CATCH_ORBITING_SOUL = Requiem.id("catch_orbiting_soul");
+    public static final ResourceLocation PHENEX_SOUL_ACTION = Requiem.id("phenex_soul_action");
+    public static final ResourceLocation SOUL_REACTOR_TRAP = Requiem.id("soul_reactor_trap");
+    public static final ResourceLocation PHENEX_IMPACT_FRAME = Requiem.id("phenex_impact_frame");
+    public static final ResourceLocation CAT_SKIN_SYNC = Requiem.id("cat_skin_sync");
+    public static final ResourceLocation PHENEX_DEATH_ACCESS = Requiem.id("phenex_death_access");
+    public static final ResourceLocation PHENEX_DEATH_CHAT = Requiem.id("phenex_death_chat");
 
     // Client -> Server
     public static final ResourceLocation HAURES_DIMENSION_COMPORT_SAVE = Requiem.id("haures_dimension_comport_save");
@@ -569,6 +581,15 @@ public final class RequiemNetworking {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    public record MarbasStatePayload(boolean active) implements CustomPacketPayload {
+        public static final Type<MarbasStatePayload> TYPE = new Type<>(MARBAS_STATE);
+        public static final StreamCodec<RegistryFriendlyByteBuf, MarbasStatePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, MarbasStatePayload::active,
+            MarbasStatePayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
 
     public record ParmenidesPreviewRequestPayload(boolean active, int chunkX, int chunkZ) implements CustomPacketPayload {
         public static final Type<ParmenidesPreviewRequestPayload> TYPE = new Type<>(PARMENIDES_PREVIEW_REQUEST);
@@ -772,5 +793,211 @@ public final class RequiemNetworking {
 
     public static void sendHauresDimensionComportSave(net.minecraft.nbt.CompoundTag configTag, boolean teleportToDimension) {
         PacketDistributor.sendToServer(new HauresDimensionComportSavePayload(configTag, teleportToDimension));
+    }
+
+    public record BrainMazeOpenPayload(String sessionId, long seed, String sourceName, boolean trapsPlayer) implements CustomPacketPayload {
+        public static final Type<BrainMazeOpenPayload> TYPE = new Type<>(BRAIN_MAZE_OPEN);
+        public static final StreamCodec<RegistryFriendlyByteBuf, BrainMazeOpenPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, BrainMazeOpenPayload::sessionId,
+            ByteBufCodecs.VAR_LONG, BrainMazeOpenPayload::seed,
+            ByteBufCodecs.STRING_UTF8, BrainMazeOpenPayload::sourceName,
+            ByteBufCodecs.BOOL, BrainMazeOpenPayload::trapsPlayer,
+            BrainMazeOpenPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record BrainMazeCompletePayload(String sessionId, int claimedSouls, int elapsedTicks) implements CustomPacketPayload {
+        public static final Type<BrainMazeCompletePayload> TYPE = new Type<>(BRAIN_MAZE_COMPLETE);
+        public static final StreamCodec<RegistryFriendlyByteBuf, BrainMazeCompletePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, BrainMazeCompletePayload::sessionId,
+            ByteBufCodecs.VAR_INT, BrainMazeCompletePayload::claimedSouls,
+            ByteBufCodecs.VAR_INT, BrainMazeCompletePayload::elapsedTicks,
+            BrainMazeCompletePayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record BrainItemPunchPayload(int itemEntityId) implements CustomPacketPayload {
+        public static final Type<BrainItemPunchPayload> TYPE = new Type<>(BRAIN_ITEM_PUNCH);
+        public static final StreamCodec<RegistryFriendlyByteBuf, BrainItemPunchPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, BrainItemPunchPayload::itemEntityId,
+            BrainItemPunchPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record OrbitingSoulsSyncPayload(
+        int entityId,
+        List<Integer> tintColors,
+        boolean hasBoundSoul,
+        boolean hasHeldSoul,
+        int heldTintRgb,
+        boolean heldBound,
+        String heldBoundName
+    ) implements CustomPacketPayload {
+        public static final Type<OrbitingSoulsSyncPayload> TYPE = new Type<>(ORBITING_SOULS_SYNC);
+        public static final StreamCodec<RegistryFriendlyByteBuf, OrbitingSoulsSyncPayload> STREAM_CODEC = StreamCodec.of(
+            (buf, payload) -> {
+                buf.writeVarInt(payload.entityId());
+                int n = Math.min(16, payload.tintColors().size());
+                buf.writeVarInt(n);
+                for (int i = 0; i < n; i++) {
+                    buf.writeInt(payload.tintColors().get(i));
+                }
+                buf.writeBoolean(payload.hasBoundSoul());
+                buf.writeBoolean(payload.hasHeldSoul());
+                buf.writeInt(payload.heldTintRgb());
+                buf.writeBoolean(payload.heldBound());
+                buf.writeUtf(payload.heldBoundName() == null ? "" : payload.heldBoundName());
+            },
+            buf -> {
+                int entityId = buf.readVarInt();
+                int n = Math.min(16, Math.max(0, buf.readVarInt()));
+                List<Integer> tints = new java.util.ArrayList<>(n);
+                for (int i = 0; i < n; i++) {
+                    tints.add(buf.readInt());
+                }
+                boolean bound = buf.readBoolean();
+                boolean held = buf.readBoolean();
+                int heldTint = buf.readInt();
+                boolean heldBound = buf.readBoolean();
+                String heldName = buf.readUtf();
+                return new OrbitingSoulsSyncPayload(entityId, tints, bound, held, heldTint, heldBound, heldName);
+            }
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record CatchOrbitingSoulPayload(int ownerEntityId, int orbIndex) implements CustomPacketPayload {
+        public static final Type<CatchOrbitingSoulPayload> TYPE = new Type<>(CATCH_ORBITING_SOUL);
+        public static final StreamCodec<RegistryFriendlyByteBuf, CatchOrbitingSoulPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, CatchOrbitingSoulPayload::ownerEntityId,
+            ByteBufCodecs.VAR_INT, CatchOrbitingSoulPayload::orbIndex,
+            CatchOrbitingSoulPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PhenexSoulActionPayload(boolean sneaking) implements CustomPacketPayload {
+        public static final Type<PhenexSoulActionPayload> TYPE = new Type<>(PHENEX_SOUL_ACTION);
+        public static final StreamCodec<RegistryFriendlyByteBuf, PhenexSoulActionPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, PhenexSoulActionPayload::sneaking,
+            PhenexSoulActionPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record SoulReactorTrapPayload(
+        boolean trapped,
+        double centerX,
+        double centerY,
+        double centerZ,
+        boolean axisX,
+        float soulOffset,
+        float agitation,
+        int soulCount
+    ) implements CustomPacketPayload {
+        public static final Type<SoulReactorTrapPayload> TYPE = new Type<>(SOUL_REACTOR_TRAP);
+        public static final StreamCodec<RegistryFriendlyByteBuf, SoulReactorTrapPayload> STREAM_CODEC = StreamCodec.of(
+            (buf, payload) -> {
+                buf.writeBoolean(payload.trapped());
+                buf.writeDouble(payload.centerX());
+                buf.writeDouble(payload.centerY());
+                buf.writeDouble(payload.centerZ());
+                buf.writeBoolean(payload.axisX());
+                buf.writeFloat(payload.soulOffset());
+                buf.writeFloat(payload.agitation());
+                buf.writeVarInt(payload.soulCount());
+            },
+            buf -> new SoulReactorTrapPayload(
+                buf.readBoolean(),
+                buf.readDouble(),
+                buf.readDouble(),
+                buf.readDouble(),
+                buf.readBoolean(),
+                buf.readFloat(),
+                buf.readFloat(),
+                buf.readVarInt()
+            )
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PhenexImpactFramePayload(
+        double x,
+        double y,
+        double z,
+        int tintRgb,
+        int durationTicks,
+        int style,
+        float intensity
+    ) implements CustomPacketPayload {
+        public static final Type<PhenexImpactFramePayload> TYPE = new Type<>(PHENEX_IMPACT_FRAME);
+        public static final StreamCodec<RegistryFriendlyByteBuf, PhenexImpactFramePayload> STREAM_CODEC = StreamCodec.of(
+            (buf, payload) -> {
+                buf.writeDouble(payload.x());
+                buf.writeDouble(payload.y());
+                buf.writeDouble(payload.z());
+                buf.writeInt(payload.tintRgb());
+                buf.writeVarInt(payload.durationTicks());
+                buf.writeVarInt(payload.style());
+                buf.writeFloat(payload.intensity());
+            },
+            buf -> new PhenexImpactFramePayload(
+                buf.readDouble(),
+                buf.readDouble(),
+                buf.readDouble(),
+                buf.readInt(),
+                buf.readVarInt(),
+                buf.readVarInt(),
+                buf.readFloat()
+            )
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public static void sendPhenexImpactFrame(
+        ServerLevel level,
+        Vec3 pos,
+        double radius,
+        int tintRgb,
+        int durationTicks,
+        int style,
+        float intensity
+    ) {
+        if (level == null || pos == null) return;
+        PacketDistributor.sendToPlayersNear(
+            level, null, pos.x, pos.y, pos.z, radius,
+            new PhenexImpactFramePayload(pos.x, pos.y, pos.z, tintRgb, durationTicks, style, intensity)
+        );
+    }
+
+    public record CatSkinSyncPayload(int entityId, int variant) implements CustomPacketPayload {
+        public static final Type<CatSkinSyncPayload> TYPE = new Type<>(CAT_SKIN_SYNC);
+        public static final StreamCodec<RegistryFriendlyByteBuf, CatSkinSyncPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, CatSkinSyncPayload::entityId,
+            ByteBufCodecs.VAR_INT, CatSkinSyncPayload::variant,
+            CatSkinSyncPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PhenexDeathAccessPayload(boolean allowed) implements CustomPacketPayload {
+        public static final Type<PhenexDeathAccessPayload> TYPE = new Type<>(PHENEX_DEATH_ACCESS);
+        public static final StreamCodec<RegistryFriendlyByteBuf, PhenexDeathAccessPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.BOOL, PhenexDeathAccessPayload::allowed,
+            PhenexDeathAccessPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record PhenexDeathChatPayload(String message) implements CustomPacketPayload {
+        public static final Type<PhenexDeathChatPayload> TYPE = new Type<>(PHENEX_DEATH_CHAT);
+        public static final StreamCodec<RegistryFriendlyByteBuf, PhenexDeathChatPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, PhenexDeathChatPayload::message,
+            PhenexDeathChatPayload::new
+        );
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 }

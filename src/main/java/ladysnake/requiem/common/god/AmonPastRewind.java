@@ -1,37 +1,60 @@
 package ladysnake.requiem.common.god;
 
 import ladysnake.requiem.Requiem;
+import ladysnake.requiem.common.god.AmonPastHistory.AggressionState;
+import ladysnake.requiem.common.god.AmonPastHistory.BlockSnapshot;
 import ladysnake.requiem.common.god.AmonPastHistory.ChunkRef;
 import ladysnake.requiem.common.god.AmonPastHistory.ChunkTicks;
 import ladysnake.requiem.common.god.AmonPastHistory.EntityKey;
 import ladysnake.requiem.common.god.AmonPastHistory.EntityState;
 import ladysnake.requiem.common.god.AmonPastHistory.Frame;
 import ladysnake.requiem.common.god.AmonPastHistory.Location;
+import ladysnake.requiem.common.god.AmonPastHistory.PlayerState;
 import ladysnake.requiem.common.god.AmonPastHistory.SkyState;
+import ladysnake.requiem.common.locki.PhenexBrainMinigameManager;
+import ladysnake.requiem.common.locki.PlayerOrbitingSoulManager;
+import ladysnake.requiem.common.locki.PlayerOrbitingSoulManager.PlayerSoulSnapshot;
+import ladysnake.requiem.common.locki.SoulReactorTrapManager;
 import ladysnake.requiem.common.network.RequiemNetworking.AmonPastAction;
 import ladysnake.requiem.common.network.RequiemNetworking.AmonPastInputPayload;
 import ladysnake.requiem.common.network.RequiemNetworking.AmonPastPlaybackPayload;
 import ladysnake.requiem.common.network.RequiemNetworking.AmonPastPlayerTrace;
-import ladysnake.requiem.common.network.RequiemNetworking.AmonPastTracesPayload;
 import ladysnake.requiem.common.network.RequiemNetworking.AmonPastRevivePayload;
 import ladysnake.requiem.common.network.RequiemNetworking.AmonPastTimelinePayload;
+import ladysnake.requiem.common.network.RequiemNetworking.AmonPastTracesPayload;
 import ladysnake.requiem.common.network.RequiemNetworking.AmonPastVisualPayload;
+import ladysnake.requiem.compat.PixelgoreCompat;
 import ladysnake.requiem.mixin.common.AmonPastLivingAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
-import net.minecraft.network.protocol.game.ClientboundRemoveMobEffectPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ClientboundSetExperiencePacket;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.Clearable;
+import net.minecraft.world.Container;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.ai.Brain;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -47,6 +70,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -76,7 +100,7 @@ public final class AmonPastRewind {
             advance(server, timeline);
             return;
         }
-        if (server.getPlayerList().getPlayers().isEmpty()) {
+        if (!hasAmonPlayer(server)) {
             if (timeline != null) timeline.history.clear(server);
             SERVERS.remove(server);
             return;
@@ -190,18 +214,19 @@ public final class AmonPastRewind {
         }
 
         Session session = new Session(++timeline.nextId, player.getUUID(), server, frames,
-            timeline.history.presentPlayers(), timeline.history.presentTicks());
+            timeline.history.presentPlayers(), timeline.history.presentTicks(),
+            timeline.history.presentOrbitingSouls());
         timeline.session = session;
         scrubbingServer = server;
         for (ServerLevel level : server.getAllLevels()) level.noSave = true;
         server.tickRateManager().setFrozen(true);
         PacketDistributor.sendToAllPlayers(new AmonPastPlaybackPayload(true));
         if (player.isDeadOrDying()) {
-            EntityState historic = session.originalPlayers.get(session.owner);
+            PlayerState historic = session.originalPlayers.get(session.owner);
             for (int i = 0; i < frames.size(); i++) {
                 var change = frames.get(i).players().get(session.owner);
                 if (change != null) historic = change.before();
-                if (historic != null && historic.data().getFloat("Health") > 0) {
+                if (historic != null && historic.isAlive()) {
                     session.target = i + 1;
                     break;
                 }
@@ -254,6 +279,7 @@ public final class AmonPastRewind {
                     session.restoringCommit = true;
                     restorePlayers(server, session.players);
                     restoreScheduledTicks(server, session.ticks, session.targetGameTime);
+                    SoulReactorTrapManager.reconcileAfterWorldRestore(server);
                     Frame selected = session.frames.get(session.cursor - 1);
                     timeline.history.commit(server, session.cursor, selected.olderTick(), session.targetGameTime);
                     finish(server, timeline);
@@ -283,10 +309,14 @@ public final class AmonPastRewind {
             if (session.restoringCommit) {
                 restorePlayers(server, session.originalPlayers);
                 restoreScheduledTicks(server, session.originalTicks, session.openedGameTime);
+                SoulReactorTrapManager.reconcileAfterWorldRestore(server);
             } else {
                 ServerPlayer owner = server.getPlayerList().getPlayer(session.owner);
                 if (owner != null) followOwnerPreview(owner, session.originalPlayers.get(session.owner));
                 restorePlayerMounts(server, session.originalMounts);
+            }
+            for (UUID playerId : session.souls.keySet()) {
+                PlayerOrbitingSoulManager.applySnapshot(server, playerId, session.originalSouls.get(playerId));
             }
             timeline.history.resume(server.getTickCount() - session.opened);
         } catch (RuntimeException exception) {
@@ -317,16 +347,20 @@ public final class AmonPastRewind {
         Session session = timeline.session;
         if (target == session.cursor) return;
         boolean backwards = target > session.cursor;
-        Map<Location, BlockState> blocks = new HashMap<>();
-        Map<Location, CompoundTag> blockEntities = new HashMap<>();
+        Map<Location, BlockSnapshot> blocks = new HashMap<>();
         Map<EntityKey, EntityState> entities = new HashMap<>();
+        Map<UUID, PlayerSoulSnapshot> souls = new HashMap<>();
         SkyState sky = null;
         while (session.cursor != target) {
             Frame frame = session.frames.get(backwards ? session.cursor++ : --session.cursor);
             frame.blocks().forEach((location, change) -> blocks.put(location, change.at(backwards)));
-            frame.blockEntities().forEach((location, change) -> blockEntities.put(location, change.at(backwards)));
             frame.entities().forEach((id, change) -> entities.put(id, change.at(backwards)));
             frame.players().forEach((id, change) -> session.players.put(id, change.at(backwards)));
+            frame.orbitingSouls().forEach((id, change) -> {
+                PlayerSoulSnapshot snap = change.at(backwards);
+                souls.put(id, snap);
+                session.souls.put(id, snap);
+            });
             frame.scheduledTicks().forEach((chunk, change) -> {
                 session.ticks.put(chunk, change.at(backwards));
                 session.originalTicks.putIfAbsent(chunk, null);
@@ -334,13 +368,19 @@ public final class AmonPastRewind {
             session.targetGameTime = backwards ? frame.olderGameTime() : frame.newerGameTime();
             sky = backwards ? frame.olderSky() : frame.newerSky();
         }
-        restoreBlocks(server, timeline, blocks, blockEntities, animate);
+        restoreBlocks(server, timeline, blocks, animate);
         restoreEntities(server, entities);
-        restoreSky(server, sky);
+        restoreOrbitingSouls(server, souls);
+        if (sky != null) restoreSky(server, sky);
     }
 
-    private static void restoreBlocks(MinecraftServer server, Timeline timeline, Map<Location, BlockState> blocks,
-            Map<Location, CompoundTag> blockEntities, boolean animate) {
+    private static void restoreOrbitingSouls(MinecraftServer server, Map<UUID, PlayerSoulSnapshot> souls) {
+        if (souls.isEmpty()) return;
+        souls.forEach((uuid, snapshot) -> PlayerOrbitingSoulManager.applySnapshot(server, uuid, snapshot));
+    }
+
+    private static void restoreBlocks(MinecraftServer server, Timeline timeline, Map<Location, BlockSnapshot> blocks,
+            boolean animate) {
         timeline.restoringBlocks = true;
         int particleBudget = 32;
         try {
@@ -349,37 +389,56 @@ public final class AmonPastRewind {
                 ServerLevel level = server.getLevel(location.chunk().dimension());
                 LevelChunk chunk = requireChunk(server, location);
                 BlockPos pos = location.pos();
-                BlockState state = edit.getValue();
+                BlockSnapshot snapshot = edit.getValue();
+                if (snapshot == null) continue;
+                BlockState state = snapshot.state();
                 BlockState current = chunk.getBlockState(pos);
-                if (current == state) continue;
-                if (!current.is(state.getBlock()) && current.hasBlockEntity()) level.removeBlockEntity(pos);
-                if (!level.setBlock(pos, state, BLOCK_FLAGS)) throw new IllegalStateException("Could not restore block " + pos);
-                level.getChunkSource().blockChanged(pos);
-                if (animate && particleBudget-- > 0) {
-                    level.sendParticles(RED_DUST, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                        5, 0.26, 0.26, 0.26, 0.015);
-                }
-            }
-            for (var edit : blockEntities.entrySet()) {
-                Location location = edit.getKey();
-                ServerLevel level = server.getLevel(location.chunk().dimension());
-                LevelChunk chunk = requireChunk(server, location);
-                BlockPos pos = location.pos();
-                CompoundTag data = edit.getValue();
-                if (data == null) {
-                    level.removeBlockEntity(pos);
-                } else {
-                    BlockEntity blockEntity = level.getBlockEntity(pos);
-                    if (blockEntity == null) {
-                        blockEntity = BlockEntity.loadStatic(pos, chunk.getBlockState(pos), data.copy(), level.registryAccess());
-                        if (blockEntity == null) throw new IllegalStateException("Could not restore block entity " + pos);
-                        level.setBlockEntity(blockEntity);
-                    } else {
-                        blockEntity.loadWithComponents(data.copy(), level.registryAccess());
+
+                boolean sameState = current == state;
+                if (!sameState) {
+                    if (!current.is(state.getBlock()) && current.hasBlockEntity()) {
+                        BlockEntity oldBe = level.getBlockEntity(pos);
+                        Clearable.tryClear(oldBe);
+                        if (oldBe instanceof Container container) container.clearContent();
+                        level.removeBlockEntity(pos);
+                    }
+                    if (!level.setBlock(pos, state, BLOCK_FLAGS)) {
+                        throw new IllegalStateException("Could not restore block " + pos);
                     }
                 }
-                chunk.setUnsaved(true);
-                level.getChunkSource().blockChanged(pos);
+
+                if (state.hasBlockEntity() && snapshot.blockEntity() != null) {
+                    BlockEntity be = level.getBlockEntity(pos);
+                    if (be != null) {
+                        Clearable.tryClear(be);
+                        if (be instanceof Container container) container.clearContent();
+                        CompoundTag positioned = snapshot.blockEntity().copy();
+                        positioned.putInt("x", pos.getX());
+                        positioned.putInt("y", pos.getY());
+                        positioned.putInt("z", pos.getZ());
+                        be.loadWithComponents(positioned, level.registryAccess());
+                        be.setChanged();
+                        level.sendBlockUpdated(pos, state, state, 3);
+                    }
+                }
+
+                if (PixelgoreCompat.isDemonicBrainBlock(state)) {
+                    if (snapshot.brainOrigin() != null && snapshot.brainOrigin().trapsPlayer()) {
+                        PhenexBrainMinigameManager.saveBlockOrigin(level, pos, snapshot.brainOrigin());
+                    } else {
+                        PhenexBrainMinigameManager.takeBlockOrigin(level, pos);
+                    }
+                } else if (PixelgoreCompat.isDemonicBrainBlock(current)) {
+                    PhenexBrainMinigameManager.takeBlockOrigin(level, pos);
+                }
+
+                if (!sameState) {
+                    level.getChunkSource().blockChanged(pos);
+                    if (animate && particleBudget-- > 0) {
+                        level.sendParticles(RED_DUST, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                            5, 0.26, 0.26, 0.26, 0.015);
+                    }
+                }
             }
         } finally {
             timeline.restoringBlocks = false;
@@ -392,6 +451,31 @@ public final class AmonPastRewind {
         return chunk;
     }
 
+    private static CompoundTag reconstructEntityNbt(CompoundTag normalized, EntityState state) {
+        CompoundTag full = normalized.copy();
+        ListTag pos = new ListTag();
+        pos.add(DoubleTag.valueOf(state.position().x));
+        pos.add(DoubleTag.valueOf(state.position().y));
+        pos.add(DoubleTag.valueOf(state.position().z));
+        full.put("Pos", pos);
+
+        ListTag motion = new ListTag();
+        motion.add(DoubleTag.valueOf(state.velocity().x));
+        motion.add(DoubleTag.valueOf(state.velocity().y));
+        motion.add(DoubleTag.valueOf(state.velocity().z));
+        full.put("Motion", motion);
+
+        ListTag rot = new ListTag();
+        rot.add(FloatTag.valueOf(state.yaw()));
+        rot.add(FloatTag.valueOf(state.pitch()));
+        full.put("Rotation", rot);
+        return full;
+    }
+
+    static void restoreEntitiesForTest(MinecraftServer server, Map<EntityKey, EntityState> entities) {
+        restoreEntities(server, entities);
+    }
+
     private static void restoreEntities(MinecraftServer server, Map<EntityKey, EntityState> entities) {
         // Discard before spawning so moves between dimensions preserve a single UUID.
         entities.forEach((key, state) -> {
@@ -399,72 +483,222 @@ public final class AmonPastRewind {
             Entity entity = level.getEntity(key.id());
             if (entity == null) return;
             boolean changedLifeState = state != null && entity instanceof LivingEntity living
-                && living.isDeadOrDying() != (state.data().getFloat("Health") <= 0);
-            if (state == null || changedLifeState || !state.data().getString("id").equals(entity.getEncodeId())) entity.discard();
+                && living.isDeadOrDying() != state.dead();
+            if (state == null || changedLifeState || state.type() != entity.getType()) entity.discard();
         });
         entities.forEach((key, state) -> {
             if (state == null) return;
             ServerLevel level = server.getLevel(key.dimension());
             Entity entity = level.getEntity(key.id());
             if (entity == null) {
-                entity = EntityType.create(state.data().copy(), level).orElseThrow();
+                entity = state.type().create(level);
+                if (entity == null) throw new IllegalStateException("Could not recreate entity " + key.id());
+                if (state.nbt() != null) {
+                    entity.load(reconstructEntityNbt(state.nbt(), state));
+                }
+                entity.setUUID(key.id());
+                entity.moveTo(state.position().x, state.position().y, state.position().z, state.yaw(), state.pitch());
                 if (!level.addFreshEntity(entity)) throw new IllegalStateException("Could not recreate entity " + key.id());
             } else {
-                prepareEntityLoad(entity);
-                entity.load(state.data().copy());
+                if (state.nbt() != null) {
+                    CompoundTag currentNbt = AmonPastHistory.captureNormalizedEntityNbt(entity);
+                    if (!state.nbt().equals(currentNbt)) {
+                        if (entity instanceof LivingEntity living) {
+                            living.removeAllEffects();
+                        }
+                        entity.load(reconstructEntityNbt(state.nbt(), state));
+                        entity.setUUID(key.id());
+                    }
+                }
+                entity.setPos(state.position());
+                entity.setYRot(state.yaw());
+                entity.setXRot(state.pitch());
+                entity.setYHeadRot(state.headYaw());
             }
-            entity.setPos(state.position());
+            entity.setDeltaMovement(state.velocity());
             entity.hasImpulse = true;
+            entity.invulnerableTime = state.invulnerableTime();
+            entity.setRemainingFireTicks(state.fireTicks());
+            entity.setAirSupply(state.airSupply());
             if (entity instanceof LivingEntity living) {
-                ((AmonPastLivingAccessor) living).requiem$setPastDead(state.data().getFloat("Health") <= 0);
+                living.setYBodyRot(state.bodyYaw());
+                living.setYHeadRot(state.headYaw());
+                living.setAbsorptionAmount(state.absorption());
+                living.setHealth(state.dead() ? 0.0F : state.health());
+                AmonPastLivingAccessor acc = (AmonPastLivingAccessor) living;
+                acc.requiem$setPastDead(state.dead());
+                acc.requiem$setHurtTime(state.hurtTime());
+                acc.requiem$setHurtDuration(state.hurtDuration());
+                acc.requiem$setDeathTime(state.deathTime());
             }
         });
         entities.forEach((key, state) -> {
             if (state != null) {
                 ServerLevel level = server.getLevel(key.dimension());
-                restoreMount(level.getEntity(key.id()), state.vehicle());
+                Entity entity = level.getEntity(key.id());
+                restoreMount(entity, state.vehicle());
+                if (entity instanceof LivingEntity living && state.aggression() != null) {
+                    restoreAggression(server, level, living, state.aggression());
+                }
             }
         });
     }
 
-    private static void prepareEntityLoad(Entity entity) {
-        entity.getTags().clear();
-        entity.getPersistentData().getAllKeys().stream().toList().forEach(entity.getPersistentData()::remove);
-        entity.setCustomName(null);
-        if (entity instanceof LivingEntity living) {
-            if (living instanceof ServerPlayer player) {
-                List.copyOf(player.getActiveEffects()).forEach(effect ->
-                    player.connection.send(new ClientboundRemoveMobEffectPacket(player.getId(), effect.getEffect())));
+    private static void restoreAggression(MinecraftServer server, ServerLevel level, LivingEntity living,
+            AggressionState agg) {
+        if (living instanceof NeutralMob neutral) {
+            if (agg.angerTarget() == null && agg.angerTime() <= 0) {
+                neutral.stopBeingAngry();
+            } else {
+                neutral.setRemainingPersistentAngerTime(agg.angerTime());
+                neutral.setPersistentAngerTarget(agg.angerTarget());
             }
-            living.removeAllEffects();
+        }
+
+        if (living instanceof Mob mob) {
+            LivingEntity target = resolveLiving(server, level, agg.targetUuid());
+            if (target == null) {
+                mob.setTarget(null);
+                mob.setAggressive(false);
+                for (var wrapped : mob.targetSelector.getAvailableGoals()) {
+                    if (wrapped.isRunning()) wrapped.stop();
+                }
+            } else {
+                mob.setTarget(target);
+                mob.setAggressive(agg.aggressive());
+            }
+        }
+
+        LivingEntity lastHurtByMob = resolveLiving(server, level, agg.lastHurtByMobUuid());
+        living.setLastHurtByMob(lastHurtByMob);
+        AmonPastLivingAccessor acc = (AmonPastLivingAccessor) living;
+        acc.requiem$setLastHurtByMobTimestamp(
+            lastHurtByMob == null || agg.hurtByMobAgeTicks() < 0 ? 0 : Math.max(0, living.tickCount - agg.hurtByMobAgeTicks())
+        );
+
+        Player lastHurtByPlayer = agg.lastHurtByPlayerUuid() == null
+            ? null : server.getPlayerList().getPlayer(agg.lastHurtByPlayerUuid());
+        acc.requiem$setLastHurtByPlayer(lastHurtByPlayer);
+        acc.requiem$setLastHurtByPlayerTime(lastHurtByPlayer == null ? 0 : agg.lastHurtByPlayerTime());
+
+        Brain<?> brain = living.getBrain();
+        restoreBrainEntityMemory(brain, MemoryModuleType.ATTACK_TARGET,
+            resolveLiving(server, level, agg.brainAttackTarget()), agg.brainAttackTargetExpiry());
+        restoreBrainUuidMemory(brain, MemoryModuleType.ANGRY_AT, agg.brainAngryAt(), agg.brainAngryAtExpiry());
+        LivingEntity hurtByEntity = resolveLiving(server, level, agg.brainHurtByEntity());
+        restoreBrainEntityMemory(brain, MemoryModuleType.HURT_BY_ENTITY, hurtByEntity, agg.brainHurtByEntityExpiry());
+        if (hurtByEntity == null && brain.checkMemory(MemoryModuleType.HURT_BY, MemoryStatus.REGISTERED)) {
+            brain.eraseMemory(MemoryModuleType.HURT_BY);
+        }
+        restoreBrainEntityMemory(brain, MemoryModuleType.AVOID_TARGET,
+            resolveLiving(server, level, agg.brainAvoidTarget()), agg.brainAvoidTargetExpiry());
+        if (brain.checkMemory(MemoryModuleType.UNIVERSAL_ANGER, MemoryStatus.REGISTERED)) {
+            if (agg.brainUniversalAnger()) {
+                brain.setMemory(MemoryModuleType.UNIVERSAL_ANGER, true);
+            } else {
+                brain.eraseMemory(MemoryModuleType.UNIVERSAL_ANGER);
+            }
         }
     }
 
-    private static void restorePlayers(MinecraftServer server, Map<UUID, EntityState> states) {
+    private static void restoreBrainEntityMemory(Brain<?> brain, MemoryModuleType<LivingEntity> type,
+            @Nullable LivingEntity value, long expiry) {
+        if (!brain.checkMemory(type, MemoryStatus.REGISTERED)) return;
+        if (value == null) {
+            brain.eraseMemory(type);
+        } else if (expiry > 0L && expiry < Long.MAX_VALUE / 2L) {
+            brain.setMemoryWithExpiry(type, value, expiry);
+        } else {
+            brain.setMemory(type, value);
+        }
+    }
+
+    private static void restoreBrainUuidMemory(Brain<?> brain, MemoryModuleType<UUID> type,
+            @Nullable UUID value, long expiry) {
+        if (!brain.checkMemory(type, MemoryStatus.REGISTERED)) return;
+        if (value == null) {
+            brain.eraseMemory(type);
+        } else if (expiry > 0L && expiry < Long.MAX_VALUE / 2L) {
+            brain.setMemoryWithExpiry(type, value, expiry);
+        } else {
+            brain.setMemory(type, value);
+        }
+    }
+
+    private static @Nullable LivingEntity resolveLiving(MinecraftServer server, ServerLevel primaryLevel, @Nullable UUID uuid) {
+        if (uuid == null) return null;
+        ServerPlayer player = server.getPlayerList().getPlayer(uuid);
+        if (player != null) return player;
+        Entity e = primaryLevel.getEntity(uuid);
+        if (e instanceof LivingEntity living) return living;
+        for (ServerLevel lvl : server.getAllLevels()) {
+            if (lvl == primaryLevel) continue;
+            Entity other = lvl.getEntity(uuid);
+            if (other instanceof LivingEntity living) return living;
+        }
+        return null;
+    }
+
+    private static void restorePlayers(MinecraftServer server, Map<UUID, PlayerState> states) {
         for (var entry : states.entrySet()) {
             ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-            EntityState state = entry.getValue();
+            PlayerState state = entry.getValue();
             if (player == null || state == null) continue;
             ServerLevel destination = server.getLevel(state.dimension());
             boolean amon = hasAmonTag(player);
             boolean wasDead = player.isDeadOrDying();
-            boolean dead = state.data().getFloat("Health") <= 0;
-            var gameMode = player.gameMode.getGameModeForPlayer();
-            CompoundTag snapshot = state.data().copy();
-            AmonTemporalModes.preserveSelection(player, snapshot);
-            prepareEntityLoad(player);
-            AmonFutureSimulation.restorePlayer(player, snapshot);
-            ((AmonPastLivingAccessor) player).requiem$setPastDead(dead);
+            boolean dead = state.dead();
+
+            player.closeContainer();
+            player.containerMenu.setCarried(ItemStack.EMPTY);
+            player.getInventory().clearContent();
+            player.getInventory().load(state.inventoryTag().copy());
+            player.getInventory().selected = Mth.clamp(state.selectedSlot(), 0, 8);
+            player.getEnderChestInventory().fromTag(state.enderChestTag().copy(), server.registryAccess());
+            player.getFoodData().readAdditionalSaveData(state.foodTag().copy());
+            player.experienceLevel = state.xpLevel();
+            player.experienceProgress = state.xpProgress();
+            player.totalExperience = state.totalXp();
+
+            player.removeAllEffects();
+            for (int i = 0; i < state.effectsTag().size(); i++) {
+                if (state.effectsTag().get(i) instanceof CompoundTag effectTag) {
+                    MobEffectInstance inst = MobEffectInstance.load(effectTag);
+                    if (inst != null) {
+                        player.forceAddEffect(inst, null);
+                    }
+                }
+            }
+
+            AmonPastLivingAccessor acc = (AmonPastLivingAccessor) player;
+            if (wasDead && !dead) {
+                acc.requiem$setDeathTime(0);
+                acc.requiem$setHurtTime(0);
+            } else {
+                acc.requiem$setDeathTime(state.deathTime());
+                acc.requiem$setHurtTime(state.hurtTime());
+            }
+            acc.requiem$setHurtDuration(state.hurtDuration());
+            player.invulnerableTime = state.invulnerableTime();
+            player.setRemainingFireTicks(state.fireTicks());
+            player.setAirSupply(state.airSupply());
+            player.setAbsorptionAmount(state.absorption());
+            player.setHealth(dead ? 0.0F : Math.max(0.01F, state.health()));
+            acc.requiem$setPastDead(dead);
+
             player.teleportTo(destination, state.position().x, state.position().y, state.position().z,
                 Set.of(), state.yaw(), state.pitch());
-            server.getPlayerList().sendActivePlayerEffects(player);
-            if (player.gameMode.getGameModeForPlayer() != gameMode) {
-                player.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.CHANGE_GAME_MODE,
-                    player.gameMode.getGameModeForPlayer().getId()));
-            }
-            player.onUpdateAbilities();
+            player.setDeltaMovement(state.velocity());
+            player.hurtMarked = true;
+
+            player.getInventory().setChanged();
+            player.inventoryMenu.broadcastFullState();
+            player.connection.send(new ClientboundSetCarriedItemPacket(player.getInventory().selected));
+            player.connection.send(new ClientboundSetExperiencePacket(
+                player.experienceProgress, player.totalExperience, player.experienceLevel));
             player.connection.send(new ClientboundSetHealthPacket(
                 player.getHealth(), player.getFoodData().getFoodLevel(), player.getFoodData().getSaturationLevel()));
+
             if (wasDead != dead) {
                 if (dead) {
                     player.connection.send(new ClientboundPlayerCombatKillPacket(player.getId(), Component.translatable("deathScreen.title")));
@@ -547,6 +781,13 @@ public final class AmonPastRewind {
         }
     }
 
+    private static boolean hasAmonPlayer(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (hasAmonTag(player)) return true;
+        }
+        return false;
+    }
+
     private static boolean hasAmonTag(ServerPlayer player) {
         return player.getTags().contains(AmonTemporalModes.TAG);
     }
@@ -559,7 +800,7 @@ public final class AmonPastRewind {
         player.displayClientMessage(Component.literal(message), true);
     }
 
-    private static void followOwnerPreview(ServerPlayer owner, EntityState state) {
+    private static void followOwnerPreview(ServerPlayer owner, PlayerState state) {
         if (state == null || state.dimension() != owner.level().dimension() || state.position().equals(owner.position())) return;
         owner.stopRiding();
         owner.setPos(state.position());
@@ -568,18 +809,18 @@ public final class AmonPastRewind {
 
     private static void sendPlayerTraces(ServerPlayer owner, Session session) {
         List<AmonPastPlayerTrace> traces = new ArrayList<>();
-        EntityState ownerState = session.players.getOrDefault(session.owner, session.originalPlayers.get(session.owner));
+        PlayerState ownerState = session.players.getOrDefault(session.owner, session.originalPlayers.get(session.owner));
         if (ownerState != null && ownerState.dimension() == owner.level().dimension()) {
             traces.add(new AmonPastPlayerTrace(owner.getId(), ownerState.position(), ownerState.yaw(),
-                ownerState.data().getFloat("Health") > 0));
+                ownerState.isAlive()));
         }
         if (session.cursor != 0) {
             for (ServerPlayer player : owner.serverLevel().players()) {
                 if (player == owner) continue;
-                EntityState state = session.players.get(player.getUUID());
+                PlayerState state = session.players.get(player.getUUID());
                 if (state == null || state.dimension() != owner.level().dimension() || player.isInvisibleTo(owner)
                         || player.isSpectator() || state.position().distanceToSqr(owner.position()) > 48 * 48) continue;
-                boolean alive = state.data().getFloat("Health") > 0;
+                boolean alive = state.isAlive();
                 if (alive == player.isAlive() && state.position().distanceToSqr(player.position()) < 0.04) continue;
                 traces.add(new AmonPastPlayerTrace(player.getId(), state.position(), state.yaw(), alive));
                 if (traces.size() == AmonPastTracesPayload.LIMIT) break;
@@ -606,9 +847,11 @@ public final class AmonPastRewind {
         final int opened;
         final boolean wasFrozen;
         final List<Frame> frames;
-        final Map<UUID, EntityState> players = new HashMap<>();
+        final Map<UUID, PlayerState> players = new HashMap<>();
+        final Map<UUID, PlayerSoulSnapshot> souls = new HashMap<>();
         final Map<ChunkRef, ChunkTicks> ticks;
-        final Map<UUID, EntityState> originalPlayers;
+        final Map<UUID, PlayerState> originalPlayers;
+        final Map<UUID, PlayerSoulSnapshot> originalSouls;
         final Map<ChunkRef, ChunkTicks> originalTicks;
         final long openedGameTime;
         long targetGameTime;
@@ -622,12 +865,14 @@ public final class AmonPastRewind {
         boolean restoringCommit;
 
         Session(int id, UUID owner, MinecraftServer server, List<Frame> frames,
-                Map<UUID, EntityState> originalPlayers, Map<ChunkRef, ChunkTicks> originalTicks) {
+                Map<UUID, PlayerState> originalPlayers, Map<ChunkRef, ChunkTicks> originalTicks,
+                Map<UUID, PlayerSoulSnapshot> originalSouls) {
             this.id = id;
             this.owner = owner;
             this.opened = server.getTickCount();
             this.openedGameTime = server.overworld().getGameTime();
             this.originalPlayers = originalPlayers;
+            this.originalSouls = new HashMap<>(originalSouls);
             this.originalTicks = new HashMap<>(originalTicks);
             this.ticks = new HashMap<>(originalTicks);
             this.lastInput = this.opened;

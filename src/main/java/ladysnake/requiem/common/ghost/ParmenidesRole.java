@@ -10,7 +10,9 @@ public final class ParmenidesRole {
     private ParmenidesRole() { }
 
     public static boolean isParmenides(ServerPlayer player) {
-        return isParmenides((Player) player);
+        return player != null
+            && ladysnake.requiem.common.limiter.AbilityLimiters.allows(player, ladysnake.requiem.common.limiter.LimitedAbility.PARMENIDES_GHOST)
+            && isParmenides((Player) player);
     }
 
     public static boolean isParmenides(Player player) {

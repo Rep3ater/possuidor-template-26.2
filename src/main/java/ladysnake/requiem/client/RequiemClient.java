@@ -117,6 +117,7 @@ public final class RequiemClient {
 
     public static void init(IEventBus modEventBus) {
         modEventBus.addListener(ClientMessageHandling::registerPayloadHandlers);
+        modEventBus.addListener(ladysnake.requiem.client.gui.LimiterScreen::register);
         modEventBus.addListener(RequiemClient::onRegisterRenderers);
         modEventBus.addListener(RequiemClient::onRegisterLayerDefinitions);
         modEventBus.addListener(RequiemClient::onRegisterKeyMappings);
@@ -161,6 +162,21 @@ public final class RequiemClient {
         NeoForge.EVENT_BUS.addListener(RequiemClient::onInteractionKeyMapping);
         NeoForge.EVENT_BUS.addListener(RequiemClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.render.SpeechBubbleRenderer::renderWorldBubbles);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.render.ExtractedSoulRenderer::renderWorldOrbs);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.render.ExtractedSoulRenderer::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.render.PhenexImpactFrameClient::renderWorld);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.render.PhenexImpactFrameClient::onComputeFov);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.render.PhenexImpactFrameClient::onComputeCameraAngles);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.locki.SoulReactorTrapClientState::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.locki.SoulReactorTrapClientState::onRenderPlayerPre);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.locki.SoulReactorTrapClientState::onMovementInput);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.locki.SoulReactorTrapClientState::onKeyInput);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.locki.SoulReactorTrapClientState::onMouseButtonPre);
+        NeoForge.EVENT_BUS.addListener(RequiemClient::onItemTooltip);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.locki.PhenexDeathClient::onDeathScreenInit);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.locki.PhenexDeathClient::onDeathScreenRender);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.locki.PhenexDeathClient::onDeathScreenKeyPressed);
+        NeoForge.EVENT_BUS.addListener(ladysnake.requiem.client.locki.PhenexDeathClient::onDeathScreenCharTyped);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -178,6 +194,13 @@ public final class RequiemClient {
         event.registerEntityRenderer(RequiemEntities.ROBOTIC_CONSTRUCT, ladysnake.requiem.client.render.entity.RoboticConstructRenderer::new);
         event.registerEntityRenderer(RequiemEntities.HOMUNCULUS, HomunculusEntityRenderer::new);
         event.registerEntityRenderer(RequiemEntities.IMMORTAL_HOMUNCULUS, ImmortalHomunculusEntityRenderer::new);
+        event.registerEntityRenderer(RequiemEntities.WHIP_LASH, ladysnake.requiem.client.render.entity.WhipLashRenderer::new);
+        event.registerEntityRenderer(RequiemEntities.PHENEX_SOUL, ladysnake.requiem.client.render.entity.PhenexSoulRenderer::new);
+        event.registerEntityRenderer(RequiemEntities.HAURES_FLAMING_STONE, ladysnake.requiem.client.render.entity.HauresFlamingStoneRenderer::new);
+        event.registerBlockEntityRenderer(
+            ladysnake.requiem.common.block.RequiemBlockEntities.SOUL_REACTOR,
+            ladysnake.requiem.client.render.SoulReactorBlockEntityRenderer::new
+        );
     }
 
     public static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
@@ -237,6 +260,16 @@ public final class RequiemClient {
             (stack, tintIndex) -> tintIndex == 0 ? ladysnake.requiem.common.god.GodTintedAxeHelper.getAnimatedTintColor(stack) : 0xFFFFFFFF,
             Items.IRON_AXE
         );
+        event.register(
+            (stack, tintIndex) -> {
+                if (tintIndex != 1) return 0xFFFFFFFF;
+                ladysnake.requiem.common.locki.HauresFlameType flame =
+                    ladysnake.requiem.common.item.HauresFlamingStoneItem.getFlameType(stack);
+                int rgb = flame == ladysnake.requiem.common.locki.HauresFlameType.BLACK ? 0x3C1F52 : flame.rgb();
+                return 0xFF000000 | rgb;
+            },
+            ladysnake.requiem.common.item.RequiemItems.HAURES_FLAMING_STONE
+        );
     }
 
     public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
@@ -255,6 +288,18 @@ public final class RequiemClient {
                 && ladysnake.requiem.client.locki.LockiClientState.cameraMode() == 2) {
             event.setCanceled(true);
         }
+    }
+
+    public static void onItemTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
+        if (!ladysnake.requiem.compat.PixelgoreCompat.isDemonicBrainItem(event.getItemStack())) return;
+        var origin = ladysnake.requiem.compat.PixelgoreCompat.readBrainOrigin(event.getItemStack());
+        if (origin.trapsPlayer()) {
+            String name = origin.sourceName().isBlank() ? "Player" : origin.sourceName();
+            event.getToolTip().add(net.minecraft.network.chat.Component.literal(
+                "§bSource: " + name + " (Live / Marbas Surgery)"));
+        }
+        event.getToolTip().add(net.minecraft.network.chat.Component.literal(
+            "§7Phenex: Place down or drop, then break with bare hand to extract souls."));
     }
 
     public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
@@ -309,6 +354,7 @@ public final class RequiemClient {
             event.getGuiGraphics(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
         ladysnake.requiem.client.god.GodCutsceneRenderer.renderHud(
             event.getGuiGraphics(), event.getPartialTick());
+        ladysnake.requiem.client.locki.SoulReactorTrapClientState.renderHudOverlay(event.getGuiGraphics());
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !RemnantComponent.isIncorporeal(mc.player)
                 || (ladysnake.requiem.client.locki.LockiClientState.isLockiModeActive()
@@ -341,6 +387,52 @@ public final class RequiemClient {
     public static void onInteractionKeyMapping(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+        if (event.isAttack() && mc.level != null && mc.player.getMainHandItem().isEmpty()) {
+            boolean directMobPunch = mc.crosshairPickEntity instanceof LivingEntity living && living.isAlive()
+                && ladysnake.requiem.client.render.ExtractedSoulRenderer.isHoldingSoulClient(mc.player);
+            Vec3 eye = mc.player.getEyePosition();
+            Vec3 look = mc.player.getViewVector(1.0F);
+            var orbHit = directMobPunch ? null
+                : ladysnake.requiem.client.render.ExtractedSoulRenderer.findAttackedOrbitingOrb(mc, eye, look);
+            if (orbHit != null && !(mc.crosshairPickEntity instanceof LivingEntity && orbHit.ownerEntityId() == mc.player.getId())) {
+                PacketDistributor.sendToServer(new RequiemNetworking.CatchOrbitingSoulPayload(orbHit.ownerEntityId(), orbHit.orbIndex()));
+                mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                event.setCanceled(true);
+                return;
+            }
+            Vec3 end = eye.add(look.scale(4.5D));
+            net.minecraft.world.phys.AABB box = mc.player.getBoundingBox().expandTowards(look.scale(4.5D)).inflate(0.75D);
+            net.minecraft.world.entity.item.ItemEntity bestItem = null;
+            double bestDist = 25.0D;
+            for (net.minecraft.world.entity.item.ItemEntity itemEntity : mc.level.getEntitiesOfClass(
+                    net.minecraft.world.entity.item.ItemEntity.class, box)) {
+                if (!ladysnake.requiem.compat.PixelgoreCompat.isDemonicBrainItem(itemEntity.getItem())) continue;
+                var hit = itemEntity.getBoundingBox().inflate(0.28D).clip(eye, end);
+                if (hit.isPresent()) {
+                    double d = eye.distanceToSqr(hit.get());
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestItem = itemEntity;
+                    }
+                }
+            }
+            if (bestItem != null) {
+                PacketDistributor.sendToServer(new RequiemNetworking.BrainItemPunchPayload(bestItem.getId()));
+                event.setCanceled(true);
+                return;
+            }
+        }
+        if (event.isUseItem() && event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND
+                && mc.level != null && mc.player.getMainHandItem().isEmpty()
+                && (mc.hitResult == null || mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.MISS)) {
+            var soulEntry = ladysnake.requiem.client.render.ExtractedSoulRenderer.getEntry(mc.player);
+            if (soulEntry != null && (soulEntry.hasHeld() || (mc.player.isShiftKeyDown() && !soulEntry.tints().isEmpty()))) {
+                PacketDistributor.sendToServer(new RequiemNetworking.PhenexSoulActionPayload(mc.player.isShiftKeyDown()));
+                mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                event.setCanceled(true);
+                return;
+            }
+        }
         PossessionComponent possession = PossessionComponent.get(mc.player);
         if (!possession.isPossessionOngoing()) return;
 
@@ -401,6 +493,7 @@ public final class RequiemClient {
         ladysnake.requiem.client.marbas.CannabisVisionEffect.reset();
         ladysnake.requiem.client.marbas.BuzzMusic.stop(Minecraft.getInstance());
         ladysnake.requiem.client.marbas.MarbasRealityDegradationState.clearAll();
+        ladysnake.requiem.common.locki.MarbasAbilitySystem.setClientMarbas(false);
         ladysnake.requiem.client.SpeechLanguageSync.reset();
         ladysnake.requiem.client.SpeechBubbleClientState.clear();
         SharedBodyClientState.reset();
@@ -419,15 +512,23 @@ public final class RequiemClient {
         ladysnake.requiem.client.god.AmonProjectionRenderer.clear();
         ladysnake.requiem.client.god.GodCutsceneClientState.clear();
         ladysnake.requiem.client.god.GodDustTransitionRenderer.clear();
+        ladysnake.requiem.client.render.ExtractedSoulRenderer.clear();
+        ladysnake.requiem.client.render.PhenexImpactFrameClient.clear();
+        ladysnake.requiem.client.locki.CatSkinClientState.clear();
+        ladysnake.requiem.client.locki.PhenexDeathClient.clear();
+        ladysnake.requiem.client.locki.SoulReactorTrapClientState.clear();
     }
 
     public static void onClientTick(ClientTickEvent.Post event) {
+        ladysnake.requiem.client.locki.SoulReactorTrapClientState.tick();
+        ladysnake.requiem.client.render.ExtractedSoulRenderer.tickParticles();
         ladysnake.requiem.client.marbas.MarbasRealityDegradationState.tick();
         ladysnake.requiem.client.SpeechBubbleClientState.tick();
         ladysnake.requiem.client.god.GodClientState.tick();
         ladysnake.requiem.client.god.GodCutsceneClientState.tick();
         ladysnake.requiem.client.god.GodDustTransitionRenderer.tick();
         Minecraft mc = Minecraft.getInstance();
+        ladysnake.requiem.client.render.PhenexImpactFrameClient.tick(mc);
         ladysnake.requiem.client.god.AmonFutureSimulationClient.tick(mc);
         ladysnake.requiem.client.god.AmonPastClient.tick(mc);
         ladysnake.requiem.client.marbas.BuzzMusic.tick(mc);

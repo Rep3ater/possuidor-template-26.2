@@ -26,8 +26,6 @@ public final class AmonTemporalModes {
 
     public enum Mode { NONE, FUTURE, PRESENT, PAST }
 
-    private static final java.util.Map<ServerPlayer, Boolean> PAST_ACCESS = new java.util.WeakHashMap<>();
-
     private AmonTemporalModes() { }
 
     public static Mode getMode(ServerPlayer player) {
@@ -52,6 +50,15 @@ public final class AmonTemporalModes {
         };
         if (mode == null) return;
         event.setCanceled(true);
+        ladysnake.requiem.common.limiter.LimitedAbility reqAbility = switch (mode) {
+            case PAST -> ladysnake.requiem.common.limiter.LimitedAbility.AMON_PAST;
+            case PRESENT -> ladysnake.requiem.common.limiter.LimitedAbility.AMON_PRESENT;
+            default -> ladysnake.requiem.common.limiter.LimitedAbility.AMON_FUTURE;
+        };
+        if (!ladysnake.requiem.common.limiter.AbilityLimiters.allows(player, reqAbility)) {
+            player.sendSystemMessage(Component.translatable("requiem.limiter.ability_locked"));
+            return;
+        }
         if (AmonPastRewind.isScrubbing(player.serverLevel().getServer())) return;
         if (mode != Mode.FUTURE && AmonFutureSimulation.isActive(player)) {
             AmonFutureSimulation.exit(player);
@@ -76,11 +83,7 @@ public final class AmonTemporalModes {
     }
 
     public static void tickPlayer(ServerPlayer player) {
-        boolean hasTag = player.getTags().contains(TAG);
-        if (!java.util.Objects.equals(PAST_ACCESS.put(player, hasTag), hasTag)) {
-            PacketDistributor.sendToPlayer(player, new RequiemNetworking.AmonPastAccessPayload(hasTag));
-        }
-        if (!hasTag) {
+        if (!player.getTags().contains(TAG)) {
             if (AmonFutureSimulation.isActive(player)) AmonFutureSimulation.exit(player);
             if (getMode(player) == Mode.PAST) AmonPastRewind.syncFusion(player, false);
             if (getMode(player) != Mode.NONE || player.getPersistentData().getBoolean(PROJECTION_KEY)) {

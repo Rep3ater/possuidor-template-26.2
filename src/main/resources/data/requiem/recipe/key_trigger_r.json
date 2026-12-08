@@ -7,9 +7,9 @@
     " S "
   ],
   "key": {
-    "R": "minecraft:redstone",
-    "I": "minecraft:iron_ingot",
-    "S": "minecraft:stone"
+    "R": {"item": "minecraft:redstone"},
+    "I": {"item": "minecraft:iron_ingot"},
+    "S": {"item": "minecraft:stone"}
   },
   "result": {
     "count": 1,

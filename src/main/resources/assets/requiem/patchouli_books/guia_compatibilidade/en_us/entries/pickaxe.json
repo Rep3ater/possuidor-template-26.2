@@ -1,0 +1,17 @@
+{
+  "name": "Mineração por picareta",
+  "icon": "minecraft:iron_pickaxe",
+  "category": "requiem:registros",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)#minecraft:mineable/pickaxe$() é uma tag de blocos. O Requiem acrescenta famílias de taquilita. O Alien Dimensions inclui pedras, tijolos e cristais alienígenas, a fonte termal e esqueletos de leviatã."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "No modpack",
+      "text": "Os arquivos dos dois mods usam $(bold)replace: false$(), então seus blocos se somam à tag. O nível mínimo da ferramenta é definido à parte. Para um teste com comandos, mire no bloco e use $(bold)/execute if block X Y Z #minecraft:mineable/pickaxe$() com as coordenadas do bloco."
+    }
+  ]
+}

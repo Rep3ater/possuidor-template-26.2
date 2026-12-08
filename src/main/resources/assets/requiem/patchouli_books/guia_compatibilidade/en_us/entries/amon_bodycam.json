@@ -1,0 +1,22 @@
+{
+  "name": "Amon e Bodycam",
+  "icon": "minecraft:clock",
+  "category": "requiem:integracoes",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Um operador pode usar $(bold)/tag @s add Amon$() para liberar os modos temporais do Requiem. Escreva $(bold)future$() para o Futuro, $(bold)present$() ou $(bold)presente$() para o Presente e $(bold)past$() ou $(bold)passado$() para o Passado."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Gravação temporal",
+      "text": "Equipe a Bodycam e pressione $(bold)B$() para iniciar a gravação com os controles padrão. Ative Futuro ou Presente pela tecla do Requiem, $(bold)Alt esquerdo$() por padrão. Ao sair do modo, a captura volta a registrar quadros."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "O que entra no clipe",
+      "text": "A Bodycam corta da gravação o trecho em Futuro ou Presente e desconta esse intervalo do tempo gravado. Selecionar o modo no chat deixa a habilidade pronta. O corte entra em ação quando a simulação ou construção é ativada.$(br2)O Passado tem sua própria linha do tempo no Requiem."
+    }
+  ]
+}

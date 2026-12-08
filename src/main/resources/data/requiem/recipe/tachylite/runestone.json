@@ -7,8 +7,8 @@
     "###"
   ],
   "key": {
-    "#": "#requiem:tachylite",
-    "O": "minecraft:crying_obsidian"
+    "#": {"tag": "requiem:tachylite"},
+    "O": {"item": "minecraft:crying_obsidian"}
   },
   "result": {
     "id": "requiem:tachylite/runestone",

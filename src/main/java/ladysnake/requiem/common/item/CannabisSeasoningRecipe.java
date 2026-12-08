@@ -1,10 +1,10 @@
 package ladysnake.requiem.common.item;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Optional;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
@@ -27,31 +27,37 @@ public class CannabisSeasoningRecipe extends CustomRecipe {
 
     @Override
     public boolean matches(CraftingInput input, Level level) {
-        return !meal(input).isEmpty();
+        return !meal(input).stack().isEmpty();
     }
 
     @Override
     public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
-        ItemStack meal = meal(input);
-        return meal.isEmpty() ? ItemStack.EMPTY : CannabisSeasoning.infuse(meal.copyWithCount(1));
+        MealMatch match = meal(input);
+        return match.stack().isEmpty() ? ItemStack.EMPTY
+            : CannabisSeasoning.infuse(match.stack().copyWithCount(1), BigInteger.valueOf(match.flowers()));
     }
 
-    private static ItemStack meal(CraftingInput input) {
-        if (input.ingredientCount() != 2) {
-            return ItemStack.EMPTY;
+    private record MealMatch(ItemStack stack, int flowers) {
+        static final MealMatch EMPTY = new MealMatch(ItemStack.EMPTY, 0);
+    }
+
+    private static MealMatch meal(CraftingInput input) {
+        if (input.ingredientCount() < 2) {
+            return MealMatch.EMPTY;
         }
-        boolean flower = false;
+        int flowers = 0;
         ItemStack meal = ItemStack.EMPTY;
         for (ItemStack stack : input.items()) {
             if (stack.isEmpty()) continue;
             if (CannabisSeasoning.isFlower(stack)) {
-                flower = true;
-            } else if (CannabisSeasoning.canInfuse(stack)
-                && BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals("farmersdelight")) {
+                flowers++;
+            } else if (CannabisSeasoning.canInfuse(stack) && meal.isEmpty()) {
                 meal = stack;
+            } else {
+                return MealMatch.EMPTY;
             }
         }
-        return flower ? meal : ItemStack.EMPTY;
+        return flowers > 0 && !meal.isEmpty() ? new MealMatch(meal, flowers) : MealMatch.EMPTY;
     }
 
     @Override

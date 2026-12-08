@@ -1,0 +1,17 @@
+{
+  "name": "Dano que ignora armadura",
+  "icon": "minecraft:iron_chestplate",
+  "category": "requiem:registros",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(bold)#minecraft:bypasses_armor$() é uma tag de tipos de dano. Requiem acrescenta $(bold)mortal_dysmorphia$() e $(bold)attrition_hardcore_death$(). PixelGore acrescenta $(bold)backlash$(), $(bold)batrachotoxin$() e $(bold)stimulation$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "No modpack",
+      "text": "Os arquivos dos dois mods usam $(bold)replace: false$(). Cada evento desses tipos de dano ignora a proteção da armadura. Um datapack pode consultar a tag ao tratar um tipo de dano em comum."
+    }
+  ]
+}

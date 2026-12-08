@@ -93,6 +93,10 @@ public final class GodAbilitySystem {
         if (player == null) {
             return false;
         }
+        if (player instanceof ServerPlayer sp
+                && !ladysnake.requiem.common.limiter.AbilityLimiters.allows(sp, ladysnake.requiem.common.limiter.LimitedAbility.GOD_POWERS)) {
+            return false;
+        }
         if (player.getTags().contains(TAG)) {
             return true;
         }

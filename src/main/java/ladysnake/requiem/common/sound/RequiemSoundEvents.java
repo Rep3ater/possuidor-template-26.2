@@ -80,6 +80,14 @@ public final class RequiemSoundEvents {
     public static final SoundEvent GOD_SLOWMO_HEARTBEAT = SoundEvent.createVariableRangeEvent(Requiem.id("god.slowmo_heartbeat"));
     public static final SoundEvent GOD_CLIMAX_TINNITUS = SoundEvent.createVariableRangeEvent(Requiem.id("god.climax_tinnitus"));
 
+    // Phenex realistic soul attack sounds
+    public static final SoundEvent PHENEX_SOUL_COMET_LAUNCH = SoundEvent.createVariableRangeEvent(Requiem.id("phenex.soul_comet_launch"));
+    public static final SoundEvent PHENEX_SOUL_RICOCHET = SoundEvent.createVariableRangeEvent(Requiem.id("phenex.soul_ricochet"));
+    public static final SoundEvent PHENEX_SOUL_BARRAGE_CHARGE = SoundEvent.createVariableRangeEvent(Requiem.id("phenex.soul_barrage_charge"));
+    public static final SoundEvent PHENEX_SOUL_NOVA_DETONATE = SoundEvent.createVariableRangeEvent(Requiem.id("phenex.soul_nova_detonate"));
+    public static final SoundEvent PHENEX_SOUL_REND_IMPACT = SoundEvent.createVariableRangeEvent(Requiem.id("phenex.soul_rend_impact"));
+    public static final SoundEvent PHENEX_SOUL_WHIP_CRACK = SoundEvent.createVariableRangeEvent(Requiem.id("phenex.soul_whip_crack"));
+
     static {
         for (int i = 0; i < 26; i++) {
             char c = (char) ('a' + i);
@@ -129,6 +137,12 @@ public final class RequiemSoundEvents {
         helper.register(Requiem.id("god.body_detonate"), GOD_BODY_DETONATE);
         helper.register(Requiem.id("god.slowmo_heartbeat"), GOD_SLOWMO_HEARTBEAT);
         helper.register(Requiem.id("god.climax_tinnitus"), GOD_CLIMAX_TINNITUS);
+        helper.register(Requiem.id("phenex.soul_comet_launch"), PHENEX_SOUL_COMET_LAUNCH);
+        helper.register(Requiem.id("phenex.soul_ricochet"), PHENEX_SOUL_RICOCHET);
+        helper.register(Requiem.id("phenex.soul_barrage_charge"), PHENEX_SOUL_BARRAGE_CHARGE);
+        helper.register(Requiem.id("phenex.soul_nova_detonate"), PHENEX_SOUL_NOVA_DETONATE);
+        helper.register(Requiem.id("phenex.soul_rend_impact"), PHENEX_SOUL_REND_IMPACT);
+        helper.register(Requiem.id("phenex.soul_whip_crack"), PHENEX_SOUL_WHIP_CRACK);
     }
 
     public static void init() {

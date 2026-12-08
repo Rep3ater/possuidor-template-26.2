@@ -1,0 +1,32 @@
+{
+  "name": "Phenex",
+  "icon": "minecraft:blaze_powder",
+  "category": "requiem:papeis",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Como operador, use exatamente $(bold)/tag @s add Phenex$(). Requiem ignora a capitalização. O laboratório do PixelGore exige $(bold)Phenex$() com P maiúsculo e as demais letras minúsculas.$(br2)Retire a marca criada aqui com $(bold)/tag @s remove Phenex$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Phenex no Requiem",
+      "text": "Escreva $(bold)give me a scroll$() para receber um pergaminho ou $(bold)give me a soul locator$() para receber um localizador de almas.$(br2)O atalho de chat $(bold)fire!$() do Requiem pede que você indique uma entidade ou posição. O guia de $(l:requiem:haures)Haures$(/l) explica como chamar o fogo do PixelGore pelo comando."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Phenex no PixelGore",
+      "text": "Segure um item do Minecraft base na mão principal e execute $(bold)/phenex$() para abrir o laboratório. A tela permite examinar o item, extrair elementos para o estoque ou editar a estrutura com os elementos disponíveis.$(br2)As asas e os poderes solares do PixelGore usam a marca separada $(bold)Phoenix$(), com níveis opcionais como $(bold)Phoenix2$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Renascer e Morte",
+      "text": "$(bold)Renascer:$() Na tela de morte, clique em $(bold)Abrir o Chat$() e digite $(bold)renascer$() (ou use viva no chat) para renascer a 2.000 blocos em qualquer direção.$(br2)$(bold)Restauração:$() Ao morrer, Phenex mantém todo o inventário, mas cada item é aleatorizado dentro de sua categoria (ex.: espada de diamante por espada de madeira)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Pedras de Fogo e Almas",
+      "text": "$(bold)Pedra Flamejante de Haures:$() Todas as 10 pedras são craftadas jogando 1 $(bold)Filled Soul Vessel$() dentro de um $(bold)Fogo de Haures$() da cor correspondente. Ao trocar para uma pedra de outro fogo, o dano aleatoriza dividido pelo dano anterior.$(br2)$(bold)Misturar Almas:$() Segure uma alma em cada mão (dois tipos distintos) e clique em um mob: a alma fundida foge em 2 chunks somando as vidas."
+    }
+  ]
+}

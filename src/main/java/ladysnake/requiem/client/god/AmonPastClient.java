@@ -1,6 +1,8 @@
 package ladysnake.requiem.client.god;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import ladysnake.requiem.Requiem;
 import ladysnake.requiem.common.network.RequiemNetworking.AmonPastAction;
 import ladysnake.requiem.common.network.RequiemNetworking.AmonPastInputPayload;
@@ -16,16 +18,20 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
@@ -35,21 +41,27 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** The Past orbit camera, red observer fusion, and timeline controls. */
 public final class AmonPastClient {
     private static final ResourceLocation PIXELS = Requiem.id("textures/entity/amon_past_pixels.png");
-    private static final RenderType PIXEL_LAYER = RenderType.entityCutoutNoCullZOffset(PIXELS);
+    private static final RenderType PIXEL_LAYER = RenderType.entityTranslucentEmissive(PIXELS);
     private static final DustParticleOptions RED_DUST = new DustParticleOptions(new Vector3f(1.0F, 0.06F, 0.13F), 0.75F);
     private static final int FUSION_TICKS = 28;
     private static final Map<Integer, Integer> FUSIONS = new HashMap<>();
     private static int visualTick;
     private static boolean playingBack;
-    private static boolean deathAccess;
+    private static LocalPlayer rewindableDeathPlayer;
+    private static boolean observedRewindableDeath;
+    private static int rewindableDeathNoticeTick;
     private static TimelineScreen timeline;
     private static CameraType previousCameraType;
 
@@ -88,11 +100,17 @@ public final class AmonPastClient {
     }
 
     public static void setDeathAccess(boolean allowed) {
-        deathAccess = allowed;
+        rewindableDeathPlayer = allowed ? Minecraft.getInstance().player : null;
+        observedRewindableDeath = false;
+        rewindableDeathNoticeTick = visualTick;
+    }
+
+    public static boolean shouldKeepDeathScreen(LocalPlayer player) {
+        return player != null && player == rewindableDeathPlayer;
     }
 
     public static void addDeathButton(ScreenEvent.Init.Post event) {
-        if (!deathAccess || !(event.getScreen() instanceof DeathScreen screen)) return;
+        if (!shouldKeepDeathScreen(Minecraft.getInstance().player) || !(event.getScreen() instanceof DeathScreen screen)) return;
         event.addListener(new TimelineScreen.TimelineButton(screen.width / 2 - 56, screen.height - 30, true,
             Component.translatable("requiem.amon_past.death_button"), button ->
                 PacketDistributor.sendToServer(new AmonPastInputPayload(0, 0, AmonPastAction.OPEN_FROM_DEATH))));
@@ -112,6 +130,7 @@ public final class AmonPastClient {
 
     public static void revive() {
         Minecraft minecraft = Minecraft.getInstance();
+        setDeathAccess(false);
         if (minecraft.player != null) {
             minecraft.player.deathTime = 0;
             ((ladysnake.requiem.mixin.common.AmonPastLivingAccessor) minecraft.player).requiem$setPastDead(false);
@@ -123,7 +142,7 @@ public final class AmonPastClient {
         close(Minecraft.getInstance());
         FUSIONS.clear();
         playingBack = false;
-        deathAccess = false;
+        setDeathAccess(false);
         visualTick = 0;
     }
 
@@ -139,6 +158,15 @@ public final class AmonPastClient {
 
     public static void tick(Minecraft minecraft) {
         visualTick++;
+        if (rewindableDeathPlayer != null) {
+            boolean dead = rewindableDeathPlayer.isDeadOrDying();
+            if (rewindableDeathPlayer != minecraft.player
+                    || (!dead && (observedRewindableDeath || visualTick - rewindableDeathNoticeTick > 100))) {
+                setDeathAccess(false);
+            } else {
+                observedRewindableDeath |= dead;
+            }
+        }
         if (minecraft.level == null) return;
         for (var fusion : FUSIONS.entrySet()) {
             int age = visualTick - fusion.getValue();
@@ -157,24 +185,167 @@ public final class AmonPastClient {
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
         for (var skin : event.getSkins()) {
             if (event.getSkin(skin) instanceof PlayerRenderer renderer) {
-                renderer.addLayer(new PixelLayer(renderer));
+                renderer.addLayer(new PixelLayer(renderer, skin == PlayerSkin.Model.SLIM));
             }
         }
     }
 
     private static final class PixelLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-        PixelLayer(PlayerRenderer parent) {
+        private final List<PartMote> headMotes;
+        private final List<PartMote> bodyMotes;
+        private final List<PartMote> rightArmMotes;
+        private final List<PartMote> leftArmMotes;
+        private final List<PartMote> rightLegMotes;
+        private final List<PartMote> leftLegMotes;
+
+        PixelLayer(PlayerRenderer parent, boolean slim) {
             super(parent);
+            RandomSource random = RandomSource.create(0x414D4F4EL);
+            headMotes = createMotes(random, 20, -4.0F, -8.0F, -4.0F, 4.0F, 0.0F, 4.0F, true);
+            bodyMotes = createMotes(random, 26, -4.0F, 0.0F, -2.0F, 4.0F, 12.0F, 2.0F, false);
+            rightArmMotes = createMotes(random, 16, slim ? -2.0F : -3.0F, -2.0F, -2.0F, 1.0F, 10.0F, 2.0F, false);
+            leftArmMotes = createMotes(random, 16, -1.0F, -2.0F, -2.0F, slim ? 2.0F : 3.0F, 10.0F, 2.0F, false);
+            rightLegMotes = createMotes(random, 16, -2.0F, 0.0F, -2.0F, 2.0F, 12.0F, 2.0F, false);
+            leftLegMotes = createMotes(random, 16, -2.0F, 0.0F, -2.0F, 2.0F, 12.0F, 2.0F, false);
         }
 
         @Override
         public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
                 float limbSwing, float limbAmount, float partialTick, float age, float yaw, float pitch) {
             Integer start = FUSIONS.get(player.getId());
-            if (start == null || visualTick - start < FUSION_TICKS / 2 || player.isInvisible()) return;
-            getParentModel().renderToBuffer(pose, buffers.getBuffer(PIXEL_LAYER), Math.max(light, 0x00A000A0),
-                OverlayTexture.NO_OVERLAY, -1);
+            if (start == null || player.isInvisible()) return;
+            float elapsed = visualTick - start + partialTick;
+            float halfFusion = FUSION_TICKS * 0.5F;
+            if (elapsed < halfFusion) return;
+            float fade = Mth.clamp((elapsed - halfFusion) / halfFusion, 0.0F, 1.0F);
+            float time = visualTick + partialTick + player.getId() * 17.3F;
+            int emissiveLight = Math.max(light, 0x00A000A0);
+
+            VertexConsumer vertices = buffers.getBuffer(PIXEL_LAYER);
+            Matrix4f modelViewBase = RenderSystem.getModelViewMatrix();
+            PlayerModel<AbstractClientPlayer> model = getParentModel();
+
+            renderPart(pose, vertices, emissiveLight, model.head, headMotes, time, fade, modelViewBase);
+            renderPart(pose, vertices, emissiveLight, model.body, bodyMotes, time, fade, modelViewBase);
+            renderPart(pose, vertices, emissiveLight, model.rightArm, rightArmMotes, time, fade, modelViewBase);
+            renderPart(pose, vertices, emissiveLight, model.leftArm, leftArmMotes, time, fade, modelViewBase);
+            renderPart(pose, vertices, emissiveLight, model.rightLeg, rightLegMotes, time, fade, modelViewBase);
+            renderPart(pose, vertices, emissiveLight, model.leftLeg, leftLegMotes, time, fade, modelViewBase);
         }
+
+        private static List<PartMote> createMotes(RandomSource random, int count, float minX, float minY, float minZ,
+                float maxX, float maxY, float maxZ, boolean avoidFaceCenter) {
+            List<PartMote> motes = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                int face = random.nextInt(6);
+                float u = random.nextFloat();
+                float v = random.nextFloat();
+                float px = Mth.lerp(u, minX, maxX);
+                float py = Mth.lerp(v, minY, maxY);
+                float pz = Mth.lerp(random.nextFloat(), minZ, maxZ);
+                float nx = 0.0F;
+                float ny = 0.0F;
+                float nz = 0.0F;
+                switch (face) {
+                    case 0 -> { px = minX; nx = -1.0F; }
+                    case 1 -> { px = maxX; nx = 1.0F; }
+                    case 2 -> { py = minY; ny = -1.0F; }
+                    case 3 -> { py = maxY; ny = 1.0F; }
+                    case 4 -> { pz = minZ; nz = -1.0F; }
+                    default -> { pz = maxZ; nz = 1.0F; }
+                }
+                if (avoidFaceCenter && face == 4 && Math.abs(px) < 2.2F && py > -5.5F) {
+                    // Keep center of the face clear so the player's eyes remain recognizable.
+                    pz = maxZ;
+                    nz = 1.0F;
+                }
+                float surfaceOffset = 0.014F + random.nextFloat() * 0.022F;
+                motes.add(new PartMote(
+                    px / 16.0F + nx * surfaceOffset,
+                    py / 16.0F + ny * surfaceOffset,
+                    pz / 16.0F + nz * surfaceOffset,
+                    nx, ny, nz,
+                    random.nextFloat(),
+                    0.022F + random.nextFloat() * 0.016F,
+                    random.nextFloat() * Mth.TWO_PI,
+                    0.024F + random.nextFloat() * 0.018F,
+                    random.nextInt(4),
+                    random.nextBoolean()
+                ));
+            }
+            return List.copyOf(motes);
+        }
+
+        private static void renderPart(PoseStack pose, VertexConsumer vertices, int light, ModelPart part,
+                List<PartMote> motes, float time, float fade, Matrix4f modelViewBase) {
+            if (!part.visible || motes.isEmpty()) return;
+            pose.pushPose();
+            try {
+                part.translateAndRotate(pose);
+                PoseStack.Pose poseEntry = pose.last();
+                Matrix4f combined = new Matrix4f(modelViewBase).mul(poseEntry.pose());
+                Matrix3f linear = new Matrix3f(combined);
+                if (Math.abs(linear.determinant()) < 1.0E-6F) return;
+                Matrix3f invLinear = linear.invert();
+
+                Vector3f rightAxis = invLinear.transform(new Vector3f(1.0F, 0.0F, 0.0F)).normalize();
+                Vector3f upAxis = invLinear.transform(new Vector3f(0.0F, 1.0F, 0.0F)).normalize();
+                Vector3f normalVec = invLinear.transform(new Vector3f(0.0F, 0.0F, 1.0F)).normalize();
+
+                for (PartMote mote : motes) {
+                    float life = Mth.frac(time * mote.rate() + mote.phase());
+                    float pulse = Mth.sin(life * Mth.PI);
+                    float alphaF = pulse * fade;
+                    if (alphaF <= 0.04F) continue;
+
+                    float driftOut = life * 0.032F;
+                    float driftUp = -life * 0.055F;
+                    float sway = Mth.sin(time * 0.22F + mote.shimmerPhase()) * 0.011F;
+                    float cx = mote.lx() + mote.nx() * driftOut + (mote.nx() == 0.0F ? sway : 0.0F);
+                    float cy = mote.ly() + mote.ny() * driftOut + driftUp;
+                    float cz = mote.lz() + mote.nz() * driftOut + (mote.nz() == 0.0F ? sway : 0.0F);
+
+                    float half = mote.baseSize() * (0.65F + 0.50F * pulse);
+                    float rx = rightAxis.x * half;
+                    float ry = rightAxis.y * half;
+                    float rz = rightAxis.z * half;
+                    float ux = upAxis.x * half;
+                    float uy = upAxis.y * half;
+                    float uz = upAxis.z * half;
+
+                    int shimmer = Math.round(Mth.sin(time * 0.28F + mote.shimmerPhase()) * 28.0F);
+                    int r = 255;
+                    int g = Mth.clamp((mote.cloudStyle() ? 50 : 22) + shimmer, 10, 115);
+                    int b = Mth.clamp((mote.cloudStyle() ? 70 : 40) + shimmer, 18, 135);
+                    int a = Mth.clamp(Math.round(alphaF * (mote.cloudStyle() ? 225.0F : 195.0F)), 0, 255);
+
+                    float u0 = (mote.sprite() & 1) * 0.5F;
+                    float v0 = ((mote.sprite() >> 1) & 1) * 0.5F;
+                    float u1 = u0 + 0.5F;
+                    float v1 = v0 + 0.5F;
+
+                    emitVertex(vertices, poseEntry, cx - rx - ux, cy - ry - uy, cz - rz - uz, u0, v1, r, g, b, a, light, normalVec);
+                    emitVertex(vertices, poseEntry, cx + rx - ux, cy + ry - uy, cz + rz - uz, u1, v1, r, g, b, a, light, normalVec);
+                    emitVertex(vertices, poseEntry, cx + rx + ux, cy + ry + uy, cz + rz + uz, u1, v0, r, g, b, a, light, normalVec);
+                    emitVertex(vertices, poseEntry, cx - rx + ux, cy - ry + uy, cz - rz + uz, u0, v0, r, g, b, a, light, normalVec);
+                }
+            } finally {
+                pose.popPose();
+            }
+        }
+
+        private static void emitVertex(VertexConsumer vertices, PoseStack.Pose poseEntry, float x, float y, float z,
+                float u, float v, int r, int g, int b, int a, int light, Vector3f normal) {
+            vertices.addVertex(poseEntry, x, y, z)
+                .setColor(r, g, b, a)
+                .setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(light)
+                .setNormal(poseEntry, normal.x, normal.y, normal.z);
+        }
+
+        private record PartMote(float lx, float ly, float lz, float nx, float ny, float nz,
+                float phase, float rate, float shimmerPhase, float baseSize, int sprite, boolean cloudStyle) { }
     }
 
     public static void renderFusion(RenderLevelStageEvent event) {

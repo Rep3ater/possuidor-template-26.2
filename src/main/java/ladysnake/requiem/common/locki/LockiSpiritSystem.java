@@ -115,7 +115,8 @@ public final class LockiSpiritSystem {
         // Force one initial state sync after joining/rejoining a world; the persistent data survives reconnects.
         if (serverPlayer.tickCount <= 2) data.remove(SYNC_MODE);
         String mode = stringOr(data, MODE, MODE_NONE);
-        boolean tagged = player.getTags().contains(TAG);
+        boolean tagged = player.getTags().contains(TAG)
+            && ladysnake.requiem.common.limiter.AbilityLimiters.allows(serverPlayer, ladysnake.requiem.common.limiter.LimitedAbility.LOCKI_SPIRIT);
 
         if (!tagged) {
             applyMovementMode(serverPlayer, MODE_NONE);

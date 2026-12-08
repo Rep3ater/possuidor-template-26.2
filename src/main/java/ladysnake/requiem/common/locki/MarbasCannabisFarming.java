@@ -33,6 +33,7 @@ public final class MarbasCannabisFarming {
 
     public static boolean canFarm(Entity entity) {
         return entity instanceof ServerPlayer player && !(player instanceof FakePlayer)
+            && ladysnake.requiem.common.limiter.AbilityLimiters.allows(player, ladysnake.requiem.common.limiter.LimitedAbility.MARBAS_CANNABIS)
             && MarbasAbilitySystem.isMarbas(player);
     }
 

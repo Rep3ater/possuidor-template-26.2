@@ -1,0 +1,17 @@
+{
+  "name": "Alien Dimensions e PixelGore",
+  "icon": "minecraft:prismarine_shard",
+  "category": "requiem:integracoes",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Com os dois mods instalados, criaturas alienígenas geradas e certos animais marinhos podem usar no PixelGore as cores de sangue, carne, osso e outros tecidos definidas pelo Alien Dimensions. A ponte registra a paleta de cada entidade em $(bold)PixelGoreColors$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Outras conexões",
+      "text": "As amostras de sangue do Alien Dimensions também consultam essa paleta. Os dois mods incluem alimentos em $(l:requiem:meat)#minecraft:meat$(/l). O Alien Dimensions acrescenta blocos próprios à tag de $(l:requiem:pickaxe)mineração por picareta$(/l), também usada pelo Requiem."
+    }
+  ]
+}

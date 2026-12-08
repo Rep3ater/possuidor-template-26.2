@@ -1,6 +1,6 @@
 {
   "type": "minecraft:stonecutting",
-  "ingredient": "#requiem:tachylite",
+  "ingredient": {"tag": "requiem:tachylite"},
   "result": {
     "id": "requiem:tachylite/chiseled_slab",
     "count": 2
