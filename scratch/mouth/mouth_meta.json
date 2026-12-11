@@ -1,0 +1,11 @@
+{
+ "vertices": 12566,
+ "triangles": 22412,
+ "scale": 23.56215899069727,
+ "open_min_z": -0.46445098519325256,
+ "closed_min_z": -0.28913721442222595,
+ "width_blocks": 13.0,
+ "height_open_blocks": 19.163218685967493,
+ "depth_blocks": 17.069339760076375,
+ "origin_at_open_min_z": true
+}

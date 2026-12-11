@@ -492,10 +492,5 @@
   "requiem.phenex.mix_souls.fled_success": "§6[Phenex] §bMixed souls (%s + %s) fled into §e%s§b, replacing its health with §a%s HP§b!",
   "requiem.phenex.forge_in_haures_fire_hint": "§6[Phenex] §eAll Flaming Stones must be crafted by throwing 1 Filled Soul Vessel into a Haures Fire of that flame color!",
   "gui.requiem.limiter.title": "Demonic Control Panel & Limiters",
-  "requiem.limiter.ability_locked": "§cThis ability is locked by the server.",
-  "block.requiem.floor": "Floor",
-  "block.requiem.wall": "Wall",
-  "block.requiem.top_wall": "Top Wall",
-  "block.requiem.ceiling": "Ceiling",
-  "block.requiem.upside_down_iron_door": "Upside Down Iron Door"
+  "requiem.limiter.ability_locked": "§cThis ability is locked by the server."
 }

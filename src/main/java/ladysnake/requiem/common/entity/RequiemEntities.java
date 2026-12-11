@@ -122,9 +122,9 @@ public final class RequiemEntities {
         .build(Requiem.id("phenex_soul").toString());
 
     public static final EntityType<HauresFlamingStoneEntity> HAURES_FLAMING_STONE = EntityType.Builder
-        .<HauresFlamingStoneEntity>of(HauresFlamingStoneEntity::new, MobCategory.MISC)
-        .sized(0.32f, 0.32f).clientTrackingRange(8).updateInterval(2).fireImmune()
-        .build(Requiem.id("haures_flaming_stone").toString());
+            .<HauresFlamingStoneEntity>of(HauresFlamingStoneEntity::new, MobCategory.MISC)
+            .sized(0.32f, 0.32f).clientTrackingRange(8).updateInterval(2).fireImmune()
+            .build(Requiem.id("haures_flaming_stone").toString());
 
     public static void register(RegisterEvent.RegisterHelper<EntityType<?>> helper) {
         helper.register(Requiem.id("player_shell"), PLAYER_SHELL);
